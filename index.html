@@ -1,0 +1,2960 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#065f46">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Scanner LJK">
+    <title>OMR Scanner LJK - MA Miftahul Anwar</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS (XLSX) untuk Import File Excel (.xlsx / .xls / .csv) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Print styles untuk Rapor Perorangan & Lembar LJK A4 */
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body * { visibility: hidden; }
+            body.printing-ljk #ljk-print-sheet,
+            body.printing-ljk #ljk-print-sheet * {
+                visibility: visible;
+            }
+            body.printing-ljk #ljk-print-sheet {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 210mm;
+                height: 297mm;
+                background: #ffffff;
+                display: flex !important;
+                align-items: center;
+                justify-content: center;
+                z-index: 99999;
+            }
+            body:not(.printing-ljk) #print-area,
+            body:not(.printing-ljk) #print-area * {
+                visibility: visible;
+            }
+            body:not(.printing-ljk) #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                padding: 20px;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="pb-10">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Header Aplikasi -->
+    <header class="bg-emerald-800 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm border border-white/20 shrink-0">
+                    <i data-lucide="scan-line" class="w-5 h-5 sm:w-6 sm:h-6 text-emerald-200"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-bold text-sm sm:text-lg leading-tight tracking-tight truncate">OMR Scanner LJK</h1>
+                        <span id="network-status-badge" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span> Online
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-emerald-200 font-medium truncate">MA Miftahul Anwar • ASAS 2026/2027</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="installPWAApp()" id="btn-install-pwa" class="hidden items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-2.5 py-1.5 rounded-xl text-xs shadow-sm transition">
+                    <i data-lucide="download-cloud" class="w-4 h-4"></i> <span class="hidden sm:inline">Install di HP</span>
+                </button>
+                <div class="flex items-center gap-2 bg-emerald-900/80 px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-700/70">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <div class="text-right">
+                        <div class="text-[10px] text-emerald-300 uppercase tracking-wider font-semibold">Mapel Aktif</div>
+                        <div id="header-active-mapel" class="text-xs sm:text-sm font-bold text-white truncate max-w-[110px] sm:max-w-[200px]">Pendidikan Pancasila</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigasi Utama di Bagian Atas -->
+        <nav class="bg-emerald-900/70 border-t border-emerald-700/60 overflow-x-auto">
+            <div class="max-w-6xl mx-auto px-3 sm:px-4 flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 py-2 min-w-max sm:min-w-0">
+                <button onclick="switchTab('scan')" data-tab="scan" class="nav-btn flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-emerald-900 shadow-sm shrink-0">
+                    <i data-lucide="camera" class="w-4 h-4"></i> Scan LJK
+                </button>
+                <button onclick="switchTab('kunci')" data-tab="kunci" class="nav-btn flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-emerald-100 hover:bg-emerald-800 shrink-0">
+                    <i data-lucide="key-round" class="w-4 h-4"></i> Jumlah Soal & Kunci
+                </button>
+                <button onclick="switchTab('siswa')" data-tab="siswa" class="nav-btn flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-emerald-100 hover:bg-emerald-800 shrink-0">
+                    <i data-lucide="users" class="w-4 h-4"></i> Data Siswa <span id="badge-siswa-count" class="ml-0.5 bg-emerald-700 text-emerald-100 text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('rekap')" data-tab="rekap" class="nav-btn flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-emerald-100 hover:bg-emerald-800 shrink-0">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Rekap Nilai <span id="badge-rekap-desktop" class="ml-0.5 bg-emerald-600 text-white text-[11px] sm:text-xs px-2 py-0.5 rounded-full">0</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="max-w-6xl mx-auto px-3 sm:px-4 pt-4 sm:pt-6">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: SCAN LJK (KAMERA HP, FOTO LANGSUNG, GALERI, SIM)   -->
+        <!-- ========================================================= -->
+        <section id="tab-scan" class="tab-section space-y-4">
+            <!-- Toolbar Pilih Mapel & Tombol Scan -->
+            <div class="bg-white p-3.5 sm:p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="bg-emerald-50 text-emerald-700 p-2 rounded-xl shrink-0">
+                        <i data-lucide="book-open" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] text-slate-500 font-semibold uppercase">Mata Pelajaran</span>
+                            <span id="scan-total-soal-badge" class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">40 Soal</span>
+                        </div>
+                        <select id="scan-select-mapel" onchange="changeActiveMapel(this.value)" class="font-bold text-slate-800 bg-transparent text-sm sm:text-base focus:outline-none cursor-pointer pr-4 max-w-[230px] sm:max-w-xs truncate">
+                            <!-- Diisi via JS -->
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <button onclick="startCamera()" id="btn-open-cam" class="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow-sm transition">
+                        <i data-lucide="camera" class="w-4 h-4"></i> Buka Kamera HP
+                    </button>
+                    <label class="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-semibold px-3.5 py-2.5 rounded-xl text-sm shadow-sm transition cursor-pointer" title="Buka aplikasi kamera bawaan HP secara langsung">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i> Foto Langsung
+                        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)">
+                    </label>
+                    <label class="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-semibold px-3.5 py-2.5 rounded-xl text-sm shadow-sm transition cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4"></i> Galeri
+                        <input type="file" id="upload-ljk-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                    </label>
+                    <button onclick="runAutoDemoScan()" class="w-full sm:w-auto flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-semibold px-3.5 py-2.5 rounded-xl text-sm shadow-sm transition" title="Simulasikan LJK terisi otomatis sesuai jumlah soal mapel aktif">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i> Simulasi
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner Status Izin Kamera -->
+            <div id="camera-permission-alert" class="hidden bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-2xl text-xs sm:text-sm flex items-start gap-3">
+                <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
+                <div class="space-y-1">
+                    <p class="font-bold" id="camera-error-title">Akses Kamera Live Dibatasi Browser</p>
+                    <p id="camera-error-desc" class="text-rose-700 leading-relaxed">Pastikan izin kamera diizinkan pada browser HP dan halaman dibuka melalui koneksi aman (HTTPS). Sebagai alternatif instan, silakan gunakan tombol <b>Foto Langsung</b> di atas.</p>
+                </div>
+            </div>
+
+            <!-- Viewport Kamera Real-Time -->
+            <div id="camera-container" class="hidden bg-slate-900 rounded-2xl overflow-hidden shadow-lg border border-slate-800 relative">
+                <div class="relative w-full aspect-[3/4] max-h-[72vh] mx-auto bg-black flex items-center justify-center overflow-hidden">
+                    <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    
+                    <div class="absolute inset-0 pointer-events-none flex flex-col justify-between p-6 sm:p-10">
+                        <div class="flex justify-between items-start">
+                            <div class="w-10 h-10 border-t-4 border-l-4 border-emerald-400 rounded-tl-lg relative">
+                                <div class="w-3.5 h-3.5 bg-emerald-400/70 m-1.5"></div>
+                            </div>
+                            <span class="bg-black/60 text-white text-[11px] px-3 py-1 rounded-full backdrop-blur-sm border border-white/20">
+                                Sejajarkan 4 kotak hitam LJK ke sudut
+                            </span>
+                            <div class="w-10 h-10 border-t-4 border-r-4 border-emerald-400 rounded-tr-lg relative">
+                                <div class="w-3.5 h-3.5 bg-emerald-400/70 m-1.5 ml-auto"></div>
+                            </div>
+                        </div>
+                        <div class="border border-dashed border-white/25 rounded-xl flex-1 my-3 flex items-center justify-center">
+                            <span class="text-white/40 text-xs font-medium tracking-widest uppercase">Area LJK MA Miftahul Anwar</span>
+                        </div>
+                        <div class="flex justify-between items-end">
+                            <div class="w-10 h-10 border-b-4 border-l-4 border-emerald-400 rounded-bl-lg relative">
+                                <div class="w-3.5 h-3.5 bg-emerald-400/70 m-1.5 mt-auto"></div>
+                            </div>
+                            <div class="w-10 h-10 border-b-4 border-r-4 border-emerald-400 rounded-br-lg relative">
+                                <div class="w-3.5 h-3.5 bg-emerald-400/70 m-1.5 ml-auto mt-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3.5 sm:p-4 bg-slate-900 flex flex-wrap items-center justify-between gap-2.5">
+                    <button onclick="stopCamera()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs sm:text-sm font-semibold">
+                        Tutup
+                    </button>
+                    <button onclick="switchCameraFacing()" class="px-3 py-2.5 rounded-xl bg-slate-800 text-slate-200 hover:text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i> <span class="hidden sm:inline">Balik Kamera</span>
+                    </button>
+                    <button onclick="captureFromCamera()" class="flex-1 min-w-[160px] max-w-xs py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-500/30 flex items-center justify-center gap-2 active:scale-95 transition">
+                        <i data-lucide="aperture" class="w-5 h-5"></i> Jepret & Scan
+                    </button>
+                    <button onclick="toggleFlash()" id="btn-flash" class="p-2.5 rounded-xl bg-slate-800 text-slate-300 hover:text-amber-400" title="Lampu Flash/Senter">
+                        <i data-lucide="zap" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid Hasil Scan & Verifikasi -->
+            <div id="scan-workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                
+                <!-- Kolom Kiri: Visualisasi Canvas OMR -->
+                <div class="lg:col-span-5 bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i data-lucide="scan" class="w-4 h-4 text-emerald-600"></i> Visualisasi Pembacaan OMR
+                        </h2>
+                        <div class="flex items-center gap-2 text-[11px] font-medium">
+                            <span class="flex items-center gap-1 text-emerald-700"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Benar</span>
+                            <span class="flex items-center gap-1 text-rose-700"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Salah</span>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 overflow-hidden flex items-center justify-center min-h-[380px]">
+                        <canvas id="omr-canvas" class="max-w-full h-auto block"></canvas>
+                        <div id="canvas-placeholder" class="text-center p-6">
+                            <div class="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                                <i data-lucide="file-scan" class="w-7 h-7"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-700">Belum ada LJK yang dipindai</p>
+                            <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Atur jumlah soal & kunci di tab <b>Jumlah Soal & Kunci</b>, lalu pindai menggunakan <b>Kamera HP</b>, <b>Foto Langsung</b>, atau <b>Simulasi</b>.</p>
+                        </div>
+                    </div>
+
+                    <div id="calibration-bar" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-slate-600">Sensitivitas Kehitaman Pensil:</span>
+                            <span id="threshold-val-label" class="font-bold text-emerald-700">42%</span>
+                        </div>
+                        <input type="range" id="omr-threshold-slider" min="20" max="75" value="42" oninput="reprocessCurrentImage(this.value)" class="w-full accent-emerald-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Data Siswa Otomatis, Skor & Koreksi Isian Singkat -->
+                <div class="lg:col-span-7 space-y-4">
+                    
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                                Identitas Terdeteksi Otomatis
+                            </span>
+                            <span id="scan-status-badge" class="text-xs font-semibold text-slate-400">Menunggu Scan...</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                            <div>
+                                <div class="text-[11px] text-slate-500 font-medium">No. Peserta (OMR)</div>
+                                <div class="flex items-center gap-1 mt-0.5">
+                                    <input type="text" id="detected-nopes" maxlength="8" placeholder="--------" oninput="lookupStudentByNopes(this.value)" class="font-mono font-bold text-base text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-0.5 w-28 focus:outline-none focus:border-emerald-500">
+                                </div>
+                            </div>
+                            <div class="col-span-2 sm:col-span-2">
+                                <div class="text-[11px] text-slate-500 font-medium">Nama Peserta</div>
+                                <div id="detected-nama" class="font-bold text-base text-slate-900 mt-0.5 truncate">-</div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] text-slate-500 font-medium">Kelas</div>
+                                <div id="detected-kelas" class="font-bold text-base text-emerald-700 mt-0.5">-</div>
+                            </div>
+                        </div>
+
+                        <!-- Rincian Perolehan Skor Sementara -->
+                        <div class="grid grid-cols-5 gap-2 mt-4 text-center">
+                            <div class="bg-blue-50/70 border border-blue-100 p-2 rounded-xl">
+                                <div id="label-range-pg" class="text-[10px] font-semibold text-blue-600 uppercase">PG</div>
+                                <div class="text-sm sm:text-base font-extrabold text-slate-800 mt-0.5"><span id="score-pg">0</span><span id="max-pg-label" class="text-xs font-normal text-slate-400">/10</span></div>
+                            </div>
+                            <div class="bg-purple-50/70 border border-purple-100 p-2 rounded-xl">
+                                <div id="label-range-pgk" class="text-[10px] font-semibold text-purple-600 uppercase">PGK</div>
+                                <div class="text-sm sm:text-base font-extrabold text-slate-800 mt-0.5"><span id="score-pgk">0</span><span id="max-pgk-label" class="text-xs font-normal text-slate-400">/30</span></div>
+                            </div>
+                            <div class="bg-amber-50/70 border border-amber-100 p-2 rounded-xl">
+                                <div id="label-range-jodoh" class="text-[10px] font-semibold text-amber-600 uppercase">Jodoh</div>
+                                <div class="text-sm sm:text-base font-extrabold text-slate-800 mt-0.5"><span id="score-jodoh">0</span><span id="max-jodoh-label" class="text-xs font-normal text-slate-400">/10</span></div>
+                            </div>
+                            <div class="bg-teal-50/70 border border-teal-100 p-2 rounded-xl">
+                                <div id="label-range-isian" class="text-[10px] font-semibold text-teal-600 uppercase">Isian</div>
+                                <div class="text-sm sm:text-base font-extrabold text-slate-800 mt-0.5"><span id="score-isian">0</span><span id="max-isian-label" class="text-xs font-normal text-slate-400">/10</span></div>
+                            </div>
+                            <div class="bg-emerald-600 text-white p-2 rounded-xl shadow-sm">
+                                <div id="final-score-mode-badge" class="text-[10px] font-semibold text-emerald-100 uppercase">Nilai (100)</div>
+                                <div id="score-final-100" class="text-base sm:text-lg font-extrabold mt-0.5">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Verifikasi Isian Singkat (Dinamis sesuai jumlah soal isian mapel) -->
+                    <div id="isian-verification-card" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 id="isian-card-title" class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                    <i data-lucide="pen-tool" class="w-4 h-4 text-teal-600"></i> Verifikasi Isian Singkat
+                                </h3>
+                                <p class="text-xs text-slate-500">Cek potongan tulisan tangan siswa di bawah & pilih skor sesuai bobot soal.</p>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <button onclick="setAllIsian(1)" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold px-2.5 py-1.5 rounded-lg transition">Benar Semua</button>
+                                <button onclick="setAllIsian(0)" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold px-2.5 py-1.5 rounded-lg transition">Salah Semua</button>
+                            </div>
+                        </div>
+
+                        <div id="isian-crop-wrapper" class="mb-3 bg-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+                            <canvas id="isian-crop-canvas" class="w-full h-auto block"></canvas>
+                        </div>
+
+                        <div id="isian-checklist-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+                            <!-- Diisi dinamis oleh JS -->
+                        </div>
+                    </div>
+
+                    <!-- Tombol Simpan Nilai ke Rekap -->
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="text-xs text-slate-500">
+                            Total Poin: <strong id="raw-points-label" class="text-slate-800">0 / 60</strong> • <span id="scoring-formula-info">Konversi Skala 100</span>
+                        </div>
+                        <button onclick="saveCurrentScanResult()" id="btn-save-scan" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-6 py-3 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Simpan Nilai Siswa
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: JUMLAH SOAL DINAMIS, KUNCI JAWABAN & CETAK LJK     -->
+        <!-- ========================================================= -->
+        <section id="tab-kunci" class="tab-section hidden space-y-4">
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base sm:text-lg">Pengaturan Jumlah Soal, Kunci & Bobot Per Mapel</h2>
+                        <p class="text-xs text-slate-500">Setiap guru bebas menentukan jumlah soal per tipe; form kunci & cetak LJK PDF langsung menyesuaikan.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <select id="kunci-select-mapel" onchange="loadKeyForMapel(this.value)" class="flex-1 sm:flex-none bg-slate-50 border border-slate-300 text-slate-800 font-bold text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-emerald-500 max-w-xs">
+                            <!-- Diisi JS -->
+                        </select>
+                        <button onclick="openLJKPrintModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Cetak / PDF LJK
+                        </button>
+                        <button onclick="saveAnswerKey()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="save" class="w-4 h-4"></i> Simpan Pengaturan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel Penentuan Jumlah Soal Masing-Masing Bagian oleh Guru -->
+                <div class="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-emerald-700"></i> Tentukan Jumlah Soal untuk Mapel Ini (Isi 0 jika tidak ada)
+                        </span>
+                        <span class="bg-emerald-800 text-white text-xs font-extrabold px-3 py-1 rounded-full">
+                            Total Soal: <span id="total-soal-count-display">40</span> Nomor
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="bg-white p-3 rounded-xl border border-blue-200">
+                            <label class="block text-[11px] font-bold text-blue-700 uppercase">I. Pilihan Ganda</label>
+                            <div class="flex items-center justify-between mt-1.5">
+                                <input type="number" id="count-pg" min="0" max="50" value="10" oninput="updateSectionCounts()" class="w-20 bg-blue-50/60 border border-blue-300 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-blue-600">
+                                <span id="range-badge-pg" class="text-[11px] font-semibold text-slate-500">No. 1–10</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-3 rounded-xl border border-purple-200">
+                            <label class="block text-[11px] font-bold text-purple-700 uppercase">II. PG Kompleks</label>
+                            <div class="flex items-center justify-between mt-1.5">
+                                <input type="number" id="count-pgk" min="0" max="30" value="10" oninput="updateSectionCounts()" class="w-20 bg-purple-50/60 border border-purple-300 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-purple-600">
+                                <span id="range-badge-pgk" class="text-[11px] font-semibold text-slate-500">No. 11–20</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-3 rounded-xl border border-amber-200">
+                            <label class="block text-[11px] font-bold text-amber-700 uppercase">III. Menjodohkan</label>
+                            <div class="flex items-center justify-between mt-1.5">
+                                <input type="number" id="count-jodoh" min="0" max="20" value="10" oninput="updateSectionCounts()" class="w-20 bg-amber-50/60 border border-amber-300 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-amber-600">
+                                <span id="range-badge-jodoh" class="text-[11px] font-semibold text-slate-500">No. 21–30</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-3 rounded-xl border border-teal-200">
+                            <label class="block text-[11px] font-bold text-teal-700 uppercase">IV. Isian Singkat</label>
+                            <div class="flex items-center justify-between mt-1.5">
+                                <input type="number" id="count-isian" min="0" max="20" value="10" oninput="updateSectionCounts()" class="w-20 bg-teal-50/60 border border-teal-300 rounded-lg px-2.5 py-1.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-teal-600">
+                                <span id="range-badge-isian" class="text-[11px] font-semibold text-slate-500">No. 31–40</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Total Maksimal Bobot & Mode Perhitungan Nilai Akhir -->
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="bg-blue-100 text-blue-800 font-bold px-2.5 py-1 rounded-lg">PG: <span id="sum-weight-pg">10</span></span>
+                        <span class="bg-purple-100 text-purple-800 font-bold px-2.5 py-1 rounded-lg">PGK: <span id="sum-weight-pgk">30</span></span>
+                        <span class="bg-amber-100 text-amber-800 font-bold px-2.5 py-1 rounded-lg">Jodoh: <span id="sum-weight-jodoh">10</span></span>
+                        <span class="bg-teal-100 text-teal-800 font-bold px-2.5 py-1 rounded-lg">Isian: <span id="sum-weight-isian">10</span></span>
+                        <span class="bg-emerald-700 text-white font-extrabold px-3 py-1 rounded-lg">Total Maksimal Poin: <span id="sum-weight-total">60</span></span>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <label for="score-calc-mode" class="font-semibold text-slate-600">Mode Nilai Akhir:</label>
+                        <select id="score-calc-mode" onchange="changeScoreCalcMode(this.value)" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-bold text-slate-800 focus:outline-none focus:border-emerald-500">
+                            <option value="scale100">Konversi ke Skala 100 ((Poin / Maks) × 100)</option>
+                            <option value="direct">Jumlah Poin Langsung (Tanpa Konversi)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid 4 Bagian Kunci Jawaban + Input Bobot Manual Per Nomor -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                
+                <!-- Bagian I: Pilihan Ganda -->
+                <div id="card-key-pg" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100">
+                        <div>
+                            <span id="title-key-pg" class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">I. Pilihan Ganda (No. 1–10)</span>
+                            <p class="text-[11px] text-slate-500 mt-1">Pilih 1 opsi & isi bobot tiap soal.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-blue-50/70 px-2.5 py-1 rounded-xl border border-blue-100">
+                            <span class="text-[11px] font-semibold text-blue-800">Bobot Massal:</span>
+                            <input type="number" id="bulk-weight-pg" value="1" min="0" step="0.5" class="w-14 bg-white border border-blue-200 rounded-lg px-2 py-1 text-xs font-bold text-center">
+                            <button type="button" onclick="applyBulkWeight('pg')" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Terapkan</button>
+                        </div>
+                    </div>
+                    <div id="key-pg-container" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Bagian II: Pilihan Ganda Kompleks -->
+                <div id="card-key-pgk" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100">
+                        <div>
+                            <span id="title-key-pgk" class="text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg">II. Pilihan Ganda Kompleks (No. 11–20)</span>
+                            <p class="text-[11px] text-slate-500 mt-1">Pilih >1 opsi & isi bobot tiap soal.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-purple-50/70 px-2.5 py-1 rounded-xl border border-purple-100">
+                            <span class="text-[11px] font-semibold text-purple-800">Bobot Massal:</span>
+                            <input type="number" id="bulk-weight-pgk" value="3" min="0" step="0.5" class="w-14 bg-white border border-purple-200 rounded-lg px-2 py-1 text-xs font-bold text-center">
+                            <button type="button" onclick="applyBulkWeight('pgk')" class="bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Terapkan</button>
+                        </div>
+                    </div>
+                    <div id="key-pgk-container" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Bagian III: Menjodohkan -->
+                <div id="card-key-jodoh" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100">
+                        <div>
+                            <span id="title-key-jodoh" class="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg">III. Menjodohkan (No. 21–30 • A–J)</span>
+                            <p class="text-[11px] text-slate-500 mt-1">Pilih pasangan A–J & isi bobot tiap soal.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-amber-50/70 px-2.5 py-1 rounded-xl border border-amber-100">
+                            <span class="text-[11px] font-semibold text-amber-800">Bobot Massal:</span>
+                            <input type="number" id="bulk-weight-jodoh" value="1" min="0" step="0.5" class="w-14 bg-white border border-amber-200 rounded-lg px-2 py-1 text-xs font-bold text-center">
+                            <button type="button" onclick="applyBulkWeight('jodoh')" class="bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Terapkan</button>
+                        </div>
+                    </div>
+                    <div id="key-jodoh-container" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Bagian IV: Isian Singkat -->
+                <div id="card-key-isian" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100">
+                        <div>
+                            <span id="title-key-isian" class="text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg">IV. Isian Singkat (No. 31–40)</span>
+                            <p class="text-[11px] text-slate-500 mt-1">Isi kunci referensi & bobot maksimal tiap soal.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-teal-50/70 px-2.5 py-1 rounded-xl border border-teal-100">
+                            <span class="text-[11px] font-semibold text-teal-800">Bobot Massal:</span>
+                            <input type="number" id="bulk-weight-isian" value="1" min="0" step="0.5" class="w-14 bg-white border border-teal-200 rounded-lg px-2 py-1 text-xs font-bold text-center">
+                            <button type="button" onclick="applyBulkWeight('isian')" class="bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Terapkan</button>
+                        </div>
+                    </div>
+                    <div id="key-isian-container" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: DATA SISWA (IMPORT EXCEL, EDIT & CENTANG HAPUS)    -->
+        <!-- ========================================================= -->
+        <section id="tab-siswa" class="tab-section hidden space-y-4">
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                            <i data-lucide="users" class="w-4 h-4 text-emerald-600"></i> Database Peserta Ujian
+                        </h3>
+                        <p class="text-xs text-slate-500">Nomor Peserta 8 digit dicocokkan otomatis saat LJK dipindai.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="downloadStudentExcelTemplate()" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold px-3 py-1.5 rounded-xl text-xs transition flex items-center gap-1.5" title="Unduh format file Excel yang siap diisi">
+                            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Template Excel
+                        </button>
+                        <label class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3.5 py-1.5 rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5 shadow-sm" title="Pilih file Excel (.xlsx / .xls / .csv) dari HP atau Laptop">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Import File Excel
+                            <input type="file" id="import-excel-file-input" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelFileImport(event)">
+                        </label>
+                        <button onclick="toggleBulkImport()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-xl text-xs transition">
+                            Paste Teks
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Form Tambah / Edit 1 Siswa -->
+                <div id="student-form-box" class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div id="edit-student-banner" class="hidden items-center justify-between text-xs font-bold text-amber-800 bg-amber-100/80 px-3 py-1.5 rounded-lg border border-amber-200">
+                        <span>Mode Edit Data Siswa</span>
+                        <button type="button" onclick="cancelEditStudent()" class="text-amber-900 underline hover:no-underline">Batal Edit</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input type="hidden" id="stu-edit-old-nopes" value="">
+                        <input type="text" id="stu-nopes" maxlength="8" placeholder="No. Peserta (8 digit)" class="sm:col-span-3 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-emerald-500">
+                        <input type="text" id="stu-nama" placeholder="Nama Lengkap Siswa" class="sm:col-span-5 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                        <input type="text" id="stu-kelas" placeholder="Kelas (mis. XII IPA 1)" class="sm:col-span-2 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                        <button onclick="addStudentManual()" id="btn-save-student" class="sm:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-sm transition">Simpan</button>
+                    </div>
+                </div>
+
+                <!-- Area Paste Teks -->
+                <div id="bulk-import-box" class="hidden bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200 space-y-2">
+                    <p class="text-xs font-semibold text-emerald-900">Paste data dari Excel/CSV (Format: <code>NoPeserta, Nama Siswa, Kelas</code> per baris):</p>
+                    <textarea id="bulk-import-text" rows="4" placeholder="26110001, Ahmad Fauzi, XII IPA 1&#10;26110002, Siti Aminah, XII IPA 1" class="w-full bg-white border border-emerald-300 rounded-xl p-2.5 text-xs font-mono focus:outline-none"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button onclick="toggleBulkImport()" class="text-xs text-slate-600 px-3 py-1.5">Batal</button>
+                        <button onclick="processBulkImport()" class="bg-emerald-600 text-white text-xs font-semibold px-4 py-1.5 rounded-lg">Proses Import</button>
+                    </div>
+                </div>
+
+                <!-- Pencarian & Aksi Centang Hapus -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                        <input type="text" id="search-student-input" oninput="renderStudentTable()" placeholder="Cari nama, no. peserta, atau kelas..." class="w-full max-w-xs bg-slate-50 border border-slate-300 rounded-xl pl-3 pr-3 py-1.5 text-xs focus:outline-none focus:border-emerald-500">
+                        <button onclick="deleteSelectedStudents()" id="btn-delete-selected-students" class="hidden items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-sm transition shrink-0">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Terpilih (<span id="selected-students-count">0</span>)
+                        </button>
+                    </div>
+                    <span id="student-count-info" class="text-xs font-semibold text-slate-500">Total: 0 peserta</span>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[420px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="sticky top-0 bg-slate-50 z-10">
+                            <tr class="border-b border-slate-200 text-xs text-slate-600 uppercase">
+                                <th class="py-2.5 px-3 w-10 text-center">
+                                    <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer" title="Pilih Semua">
+                                </th>
+                                <th class="py-2.5 px-3">No. Peserta</th>
+                                <th class="py-2.5 px-3">Nama Peserta</th>
+                                <th class="py-2.5 px-3">Kelas</th>
+                                <th class="py-2.5 px-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="student-table-body" class="divide-y divide-slate-100">
+                            <!-- Diisi JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: REKAP NILAI PERORANGAN & KESELURUHAN               -->
+        <!-- ========================================================= -->
+        <section id="tab-rekap" class="tab-section hidden space-y-4">
+            
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="text-xs text-slate-500 font-medium">Total Siswa Dinilai</div>
+                    <div id="stat-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="text-xs text-slate-500 font-medium">Rata-rata Nilai</div>
+                    <div id="stat-avg" class="text-2xl font-extrabold text-emerald-600 mt-1">0.0</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="text-xs text-slate-500 font-medium">Nilai Tertinggi</div>
+                    <div id="stat-max" class="text-2xl font-extrabold text-blue-600 mt-1">0</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="text-xs text-slate-500 font-medium">Nilai Terendah</div>
+                    <div id="stat-min" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <select id="filter-rekap-mapel" onchange="renderRekapTable()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700">
+                        <option value="ALL">Semua Mata Pelajaran</option>
+                    </select>
+                    <select id="filter-rekap-kelas" onchange="renderRekapTable()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700">
+                        <option value="ALL">Semua Kelas</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button onclick="exportRekapToCSV()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition">
+                        <i data-lucide="download" class="w-4 h-4"></i> Export Excel (CSV)
+                    </button>
+                    <button onclick="clearAllResults()" class="flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold px-3 py-2 rounded-xl text-xs sm:text-sm transition" title="Hapus Semua Rekap">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 uppercase tracking-wider">
+                                <th class="py-3 px-3">No</th>
+                                <th class="py-3 px-3">No. Peserta</th>
+                                <th class="py-3 px-3">Nama Siswa</th>
+                                <th class="py-3 px-3">Kelas</th>
+                                <th class="py-3 px-3">Mapel</th>
+                                <th class="py-3 px-2 text-center">PG</th>
+                                <th class="py-3 px-2 text-center">PGK</th>
+                                <th class="py-3 px-2 text-center">Jodoh</th>
+                                <th class="py-3 px-2 text-center">Isian</th>
+                                <th class="py-3 px-2 text-center">Poin</th>
+                                <th class="py-3 px-3 text-center bg-emerald-50/70 text-emerald-900">Nilai Akhir</th>
+                                <th class="py-3 px-3 text-right">Detail</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rekap-table-body" class="divide-y divide-slate-100">
+                            <!-- Diisi JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODAL DETAIL RAPOR PERORANGAN                             -->
+    <!-- ========================================================= -->
+    <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="bg-emerald-800 text-white px-5 py-3.5 flex items-center justify-between no-print">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i data-lucide="file-check-2" class="w-5 h-5 text-emerald-300"></i> Rincian Hasil LJK Perorangan
+                </h3>
+                <button onclick="closeDetailModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div id="print-area" class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                <div class="text-center border-b border-slate-200 pb-3">
+                    <h4 class="font-extrabold text-slate-900 text-base uppercase">Laporan Hasil Evaluasi LJK</h4>
+                    <p class="text-xs text-slate-600 font-semibold">MA MIFTAHUL ANWAR • ASESMEN SUMATIF AKHIR SEMESTER</p>
+                </div>
+
+                <div id="modal-student-info" class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs"></div>
+                <div id="modal-score-summary" class="grid grid-cols-5 gap-2 text-center"></div>
+
+                <div>
+                    <h5 class="text-xs font-bold uppercase text-slate-600 mb-2">Analisis Jawaban Per Nomor</h5>
+                    <div id="modal-item-analysis" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs"></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2 no-print">
+                <button onclick="window.print()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm">
+                    <i data-lucide="printer" class="w-4 h-4"></i> Cetak Rapor
+                </button>
+                <button onclick="closeDetailModal()" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL CETAK / DOWNLOAD PDF LJK (A4 TERKALIBRASI DINAMIS)  -->
+    <!-- ========================================================= -->
+    <div id="ljk-print-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto no-print">
+        <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="bg-indigo-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-spreadsheet" class="w-5 h-5 text-indigo-200"></i>
+                    <h3 class="font-bold text-base">Cetak / Simpan PDF Lembar Jawaban Komputer (A4)</h3>
+                </div>
+                <button onclick="closeLJKPrintModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 max-h-[82vh] overflow-y-auto">
+                <div class="lg:col-span-4 space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Judul Ujian di LJK</label>
+                        <input type="text" id="ljk-exam-title" value="ASESMEN SUMATIF AKHIR SEMESTER GANJIL 2026/2027" oninput="renderPrintableLJKCanvas()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="ljk-include-mapel" checked onchange="renderPrintableLJKCanvas()" class="rounded text-indigo-600">
+                            Cetak Nama Mapel (<span id="ljk-modal-mapel-name" class="text-indigo-700">Pendidikan Pancasila</span>)
+                        </label>
+                    </div>
+                    <div class="bg-indigo-50 border border-indigo-200 p-3 rounded-xl text-[11px] text-indigo-900 space-y-1">
+                        <p class="font-bold">Struktur Soal LJK Ini:</p>
+                        <p id="ljk-structure-summary" class="font-medium leading-relaxed"></p>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl text-[11px] text-amber-900 space-y-1">
+                        <p class="font-bold">Petunjuk Cetak PDF:</p>
+                        <p>1. Klik tombol <b>Cetak / Save as PDF</b> di bawah.</p>
+                        <p>2. Pilih tujuan <b>Save as PDF</b>, ukuran kertas <b>A4</b>, Margin <b>None</b>, Skala <b>100%</b>.</p>
+                    </div>
+                    <div class="space-y-2 pt-2">
+                        <button onclick="triggerPrintLJK()" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm shadow-sm transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Cetak / Save as PDF (A4)
+                        </button>
+                        <button onclick="downloadLJKAsPNG()" class="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition">
+                            <i data-lucide="image" class="w-4 h-4"></i> Download Gambar LJK (PNG)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-8 bg-slate-200 p-3 rounded-xl border border-slate-300 flex items-center justify-center overflow-auto">
+                    <canvas id="ljk-template-canvas" class="max-w-full h-auto shadow-lg bg-white border border-slate-300" style="max-height: 68vh;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container Khusus Print A4 -->
+    <div id="ljk-print-sheet" class="hidden">
+        <img id="ljk-print-img" src="" alt="LJK MA Miftahul Anwar" style="width: 210mm; height: 297mm; object-fit: contain;">
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SCRIPT LOGIKA APLIKASI, MESIN OMR & CETAK LJK DINAMIS     -->
+    <!-- ========================================================= -->
+    <script>
+        // -------------------------------------------------------------
+        // 0. DUKUNGAN OFFLINE (SERVICE WORKER) & INSTALL DI HP (PWA)
+        // -------------------------------------------------------------
+        let deferredInstallPrompt = null;
+
+        function initOfflineAndPWA() {
+            const updateOnlineStatus = () => {
+                const badge = document.getElementById('network-status-badge');
+                if (!badge) return;
+                if (navigator.onLine) {
+                    badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 shrink-0';
+                    badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span> Online';
+                } else {
+                    badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40 shrink-0';
+                    badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span> Mode Offline';
+                }
+            };
+            window.addEventListener('online', updateOnlineStatus);
+            window.addEventListener('offline', updateOnlineStatus);
+            updateOnlineStatus();
+
+            try {
+                const manifestObj = {
+                    name: 'OMR Scanner LJK - MA Miftahul Anwar',
+                    short_name: 'Scanner LJK',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#f1f5f9',
+                    theme_color: '#065f46',
+                    icons: [{
+                        src: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#065f46"/><path d="M44 64V44h20M148 64V44h-20M44 128v20h20M148 128v20h-20M36 96h120" stroke="#a7f3d0" stroke-width="12" stroke-linecap="round" fill="none"/></svg>'),
+                        sizes: '192x192',
+                        type: 'image/svg+xml'
+                    }]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+                const manifestLink = document.createElement('link');
+                manifestLink.rel = 'manifest';
+                manifestLink.href = URL.createObjectURL(manifestBlob);
+                document.head.appendChild(manifestLink);
+            } catch (e) {}
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const installBtn = document.getElementById('btn-install-pwa');
+                if (installBtn) {
+                    installBtn.classList.remove('hidden');
+                    installBtn.classList.add('inline-flex');
+                }
+            });
+
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                const swCode = `
+                    const CACHE_NAME = 'omr-ljk-ma-v6';
+                    self.addEventListener('install', (e) => {
+                        self.skipWaiting();
+                        e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([self.location.href]).catch(() => {})));
+                    });
+                    self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
+                    self.addEventListener('fetch', (e) => {
+                        if (e.request.method !== 'GET') return;
+                        e.respondWith(
+                            caches.match(e.request).then((cached) => {
+                                const netFetch = fetch(e.request).then((res) => {
+                                    if (res && (res.status === 200 || res.type === 'opaque')) {
+                                        const clone = res.clone();
+                                        caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+                                    }
+                                    return res;
+                                }).catch(() => cached);
+                                return cached || netFetch;
+                            })
+                        );
+                    });
+                `;
+                try {
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+                } catch (e) {}
+            }
+        }
+
+        async function installPWAApp() {
+            if (!deferredInstallPrompt) {
+                showToast('Buka menu titik tiga (⋮) di Chrome HP > pilih "Tambahkan ke Layar utama".', 'info');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById('btn-install-pwa').classList.add('hidden');
+                showToast('Aplikasi Scanner LJK berhasil dipasang di HP!', 'success');
+            }
+            deferredInstallPrompt = null;
+        }
+
+        // -------------------------------------------------------------
+        // 1. STATE & PENYIMPANAN LOKAL (localStorage)
+        // -------------------------------------------------------------
+        const STORAGE_KEY = 'omr_ma_miftahul_anwar_v6';
+
+        const FULL_MAPEL_LIST = [
+            'Pendidikan Pancasila',
+            'Bahasa Indonesia',
+            'Bahasa Inggris',
+            'Matematika',
+            'Fisika',
+            'Kimia',
+            'Biologi',
+            'Sosiologi',
+            'Ekonomi',
+            'Sejarah',
+            'Geografi',
+            'Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK)',
+            'Informatika',
+            'Seni',
+            'Nahwu Shorof',
+            'Al-Qur\'an Hadis',
+            'Akidah Akhlak',
+            'Fikih',
+            'Sejarah Kebudayaan Islam (SKI)',
+            'Bahasa Arab',
+            'Matematika TL',
+            'Sejarah TL'
+        ];
+
+        const defaultState = {
+            activeMapel: 'Pendidikan Pancasila',
+            mapelList: [...FULL_MAPEL_LIST],
+            students: [
+                { nopes: '26110001', nama: 'Ahmad Fauzi Al-Ghifari', kelas: 'XII IPA 1' },
+                { nopes: '26110002', nama: 'Siti Aminah Zahra', kelas: 'XII IPA 1' },
+                { nopes: '26110003', nama: 'Muhammad Rizky Pratama', kelas: 'XII IPA 2' },
+                { nopes: '26110004', nama: 'Nabila Putri Ramadhani', kelas: 'XII IPS 1' },
+                { nopes: '26110005', nama: 'Dimas Saputra Wijaya', kelas: 'XII IPS 2' }
+            ],
+            answerKeys: {},
+            results: []
+        };
+
+        function createDefaultSampleKey() {
+            const pg = {}, pgk = {}, jodoh = {}, isian = {}, weights = {};
+            const opts5 = ['A', 'B', 'C', 'D', 'E'];
+            const opts10 = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+            for (let i = 1; i <= 50; i++) {
+                pg[i] = opts5[(i - 1) % 5];
+                weights[`pg_${i}`] = 1;
+            }
+            for (let i = 1; i <= 30; i++) {
+                pgk[i] = [opts5[(i - 1) % 5], opts5[(i + 1) % 5]].sort();
+                weights[`pgk_${i}`] = 3;
+            }
+            for (let i = 1; i <= 20; i++) {
+                jodoh[i] = opts10[(i + 1) % 10];
+                weights[`jodoh_${i}`] = 1;
+            }
+            for (let i = 1; i <= 20; i++) {
+                isian[i] = '';
+                weights[`isian_${i}`] = 1;
+            }
+
+            return {
+                counts: { pg: 10, pgk: 10, jodoh: 10, isian: 10 },
+                pg, pgk, jodoh, isian, weights,
+                calcMode: 'scale100'
+            };
+        }
+
+        function ensureValidKeyStructure(keyObj) {
+            const base = createDefaultSampleKey();
+            if (!keyObj) return base;
+            const counts = {
+                pg: Math.max(0, Math.min(50, parseInt(keyObj.counts?.pg ?? 10, 10))),
+                pgk: Math.max(0, Math.min(30, parseInt(keyObj.counts?.pgk ?? 10, 10))),
+                jodoh: Math.max(0, Math.min(20, parseInt(keyObj.counts?.jodoh ?? 10, 10))),
+                isian: Math.max(0, Math.min(20, parseInt(keyObj.counts?.isian ?? 10, 10)))
+            };
+            return {
+                counts,
+                pg: { ...base.pg, ...(keyObj.pg || {}) },
+                pgk: { ...base.pgk, ...(keyObj.pgk || {}) },
+                jodoh: { ...base.jodoh, ...(keyObj.jodoh || {}) },
+                isian: { ...base.isian, ...(keyObj.isian || {}) },
+                weights: { ...base.weights, ...(keyObj.weights || {}) },
+                calcMode: keyObj.calcMode || 'scale100'
+            };
+        }
+
+        function getQuestionRanges(counts) {
+            const pgStart = 1;
+            const pgEnd = counts.pg;
+            const pgkStart = pgEnd + 1;
+            const pgkEnd = pgEnd + counts.pgk;
+            const jodohStart = pgkEnd + 1;
+            const jodohEnd = pgkEnd + counts.jodoh;
+            const isianStart = jodohEnd + 1;
+            const isianEnd = jodohEnd + counts.isian;
+            return {
+                pg: { count: counts.pg, start: pgStart, end: pgEnd },
+                pgk: { count: counts.pgk, start: pgkStart, end: pgkEnd },
+                jodoh: { count: counts.jodoh, start: jodohStart, end: jodohEnd },
+                isian: { count: counts.isian, start: isianStart, end: isianEnd },
+                total: isianEnd
+            };
+        }
+
+        let appState = loadState();
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    const mergedMapel = Array.from(new Set([...FULL_MAPEL_LIST, ...(parsed.mapelList || [])]));
+                    return {
+                        ...defaultState,
+                        ...parsed,
+                        mapelList: mergedMapel,
+                        activeMapel: mergedMapel.includes(parsed.activeMapel) ? parsed.activeMapel : mergedMapel[0]
+                    };
+                }
+            } catch (e) {
+                console.error('Gagal memuat state:', e);
+            }
+            const fresh = JSON.parse(JSON.stringify(defaultState));
+            fresh.answerKeys[fresh.activeMapel] = createDefaultSampleKey();
+            return fresh;
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                updateBadgesAndSelectors();
+            } catch (e) {
+                showToast('Gagal menyimpan ke memori browser.', 'error');
+            }
+        }
+
+        let currentScanData = {
+            imageSource: null,
+            nopes: '',
+            nama: '-',
+            kelas: '-',
+            pg: {},
+            pgk: {},
+            jodoh: {},
+            isianRatio: {}
+        };
+
+        // -------------------------------------------------------------
+        // 2. INISIALISASI UI & NAVIGASI TAB
+        // -------------------------------------------------------------
+        document.addEventListener('DOMContentLoaded', () => {
+            initOfflineAndPWA();
+            if (window.lucide) lucide.createIcons();
+            updateBadgesAndSelectors();
+            renderKeyForms();
+            renderStudentTable();
+            renderIsianChecklist();
+            evaluateCurrentAnswers();
+            renderRekapTable();
+        });
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+            const targetTab = document.getElementById(`tab-${tabName}`);
+            if (targetTab) targetTab.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-btn flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-emerald-900 shadow-sm shrink-0';
+                } else {
+                    btn.className = 'nav-btn flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-emerald-100 hover:bg-emerald-800 shrink-0';
+                }
+            });
+
+            if (tabName === 'rekap') renderRekapTable();
+            if (tabName === 'kunci') renderKeyForms();
+        }
+
+        function updateBadgesAndSelectors() {
+            const headerMapel = document.getElementById('header-active-mapel');
+            if (headerMapel) headerMapel.textContent = appState.activeMapel;
+            
+            const activeKey = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]);
+            const ranges = getQuestionRanges(activeKey.counts);
+            const totalSoalBadge = document.getElementById('scan-total-soal-badge');
+            if (totalSoalBadge) totalSoalBadge.textContent = `${ranges.total} Soal`;
+
+            const badgeSiswa = document.getElementById('badge-siswa-count');
+            if (badgeSiswa) badgeSiswa.textContent = appState.students.length;
+
+            const count = appState.results.length;
+            const badgeDesktop = document.getElementById('badge-rekap-desktop');
+            if (badgeDesktop) badgeDesktop.textContent = count;
+
+            const scanSelect = document.getElementById('scan-select-mapel');
+            const kunciSelect = document.getElementById('kunci-select-mapel');
+            const filterMapel = document.getElementById('filter-rekap-mapel');
+
+            const optionsHtml = appState.mapelList.map(m => 
+                `<option value="${m}" ${m === appState.activeMapel ? 'selected' : ''}>${m}</option>`
+            ).join('');
+
+            if (scanSelect) scanSelect.innerHTML = optionsHtml;
+            if (kunciSelect) kunciSelect.innerHTML = optionsHtml;
+
+            if (filterMapel) {
+                const currentFilter = filterMapel.value;
+                filterMapel.innerHTML = `<option value="ALL">Semua Mata Pelajaran</option>` + 
+                    appState.mapelList.map(m => `<option value="${m}" ${m === currentFilter ? 'selected' : ''}>${m}</option>`).join('');
+            }
+        }
+
+        function changeActiveMapel(mapel) {
+            appState.activeMapel = mapel;
+            if (!appState.answerKeys[mapel]) {
+                appState.answerKeys[mapel] = createDefaultSampleKey();
+            }
+            saveState();
+            renderIsianChecklist();
+            evaluateCurrentAnswers();
+            if (currentScanData.imageSource) {
+                processLJKImage(currentScanData.imageSource);
+            }
+            showToast(`Mata pelajaran aktif: ${mapel}`, 'info');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-800 text-white border-emerald-600',
+                error: 'bg-rose-700 text-white border-rose-500',
+                info: 'bg-slate-800 text-white border-slate-600'
+            };
+            toast.className = `${colors[type] || colors.info} border px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all transform translate-y-0 opacity-100 pointer-events-auto`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // -------------------------------------------------------------
+        // 3. KAMERA HP & UPLOAD GAMBAR
+        // -------------------------------------------------------------
+        let mediaStream = null;
+        let torchOn = false;
+        let currentFacingMode = 'environment';
+
+        async function startCamera(facing = currentFacingMode) {
+            const camContainer = document.getElementById('camera-container');
+            const alertBox = document.getElementById('camera-permission-alert');
+            const video = document.getElementById('camera-video');
+
+            alertBox.classList.add('hidden');
+            stopCamera(false);
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alertBox.classList.remove('hidden');
+                document.getElementById('camera-error-title').textContent = 'Browser Tidak Mendukung Kamera Live';
+                document.getElementById('camera-error-desc').innerHTML = 'Silakan klik tombol <b>Foto Langsung</b> di atas untuk membuka kamera HP secara instan.';
+                return;
+            }
+
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: facing },
+                        width: { ideal: 1280 },
+                        height: { ideal: 1700 }
+                    },
+                    audio: false
+                });
+            } catch (primaryErr) {
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: true,
+                        audio: false
+                    });
+                } catch (fallbackErr) {
+                    alertBox.classList.remove('hidden');
+                    document.getElementById('camera-error-title').textContent = 'Izin Kamera Ditolak atau Diblokir';
+                    document.getElementById('camera-error-desc').innerHTML = `Izinkan akses kamera di pengaturan browser HP Anda, atau klik tombol <b>Foto Langsung</b> untuk memotret menggunakan kamera HP.`;
+                    showToast('Gagal membuka kamera live. Gunakan tombol Foto Langsung.', 'error');
+                    return;
+                }
+            }
+
+            try {
+                video.srcObject = mediaStream;
+                video.setAttribute('playsinline', '');
+                video.muted = true;
+                await video.play();
+                camContainer.classList.remove('hidden');
+                camContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                showToast('Kamera aktif! Sejajarkan 4 kotak hitam LJK.', 'success');
+            } catch (playErr) {
+                showToast('Ketuk layar atau gunakan tombol Foto Langsung.', 'info');
+            }
+        }
+
+        function switchCameraFacing() {
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            startCamera(currentFacingMode);
+        }
+
+        function stopCamera(hideContainer = true) {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            torchOn = false;
+            if (hideContainer) {
+                document.getElementById('camera-container').classList.add('hidden');
+            }
+        }
+
+        async function toggleFlash() {
+            if (!mediaStream) return;
+            const track = mediaStream.getVideoTracks()[0];
+            try {
+                torchOn = !torchOn;
+                await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+                document.getElementById('btn-flash').classList.toggle('text-amber-400', torchOn);
+            } catch (e) {
+                showToast('Lampu flash tidak didukung perangkat ini.', 'info');
+            }
+        }
+
+        function captureFromCamera() {
+            const video = document.getElementById('camera-video');
+            if (!video.videoWidth) return;
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = video.videoWidth;
+            tempCanvas.height = video.videoHeight;
+            const ctx = tempCanvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+
+            stopCamera();
+            processLJKImage(tempCanvas);
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    processLJKImage(img);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        // -------------------------------------------------------------
+        // 4. MESIN PEMROSESAN CITRA OMR & TATA LETAK DINAMIS
+        // -------------------------------------------------------------
+        function computeDynamicLJKLayout(counts) {
+            const ranges = getQuestionRanges(counts);
+            const nopes = {
+                xStart: 0.493, xEnd: 0.946,
+                yStart: 0.118, yEnd: 0.256,
+                cols: 8, rows: 10
+            };
+
+            const sections = [];
+            if (counts.pg > 0) {
+                sections.push({
+                    type: 'pg',
+                    title: `I. PILIHAN GANDA (No. ${ranges.pg.start} – ${ranges.pg.end})`,
+                    count: counts.pg,
+                    startNum: ranges.pg.start,
+                    rowsPerCol: Math.ceil(counts.pg / 2),
+                    cols: 5,
+                    labels: ['A', 'B', 'C', 'D', 'E'],
+                    isBox: false,
+                    isMulti: false,
+                    leftX: [0.088, 0.268],
+                    rightX: [0.526, 0.706]
+                });
+            }
+            if (counts.pgk > 0) {
+                sections.push({
+                    type: 'pgk',
+                    title: `II. PILIHAN GANDA KOMPLEKS (No. ${ranges.pgk.start} – ${ranges.pgk.end})`,
+                    count: counts.pgk,
+                    startNum: ranges.pgk.start,
+                    rowsPerCol: Math.ceil(counts.pgk / 2),
+                    cols: 5,
+                    labels: ['A', 'B', 'C', 'D', 'E'],
+                    isBox: true,
+                    isMulti: true,
+                    leftX: [0.088, 0.268],
+                    rightX: [0.526, 0.706]
+                });
+            }
+            if (counts.jodoh > 0) {
+                sections.push({
+                    type: 'jodoh',
+                    title: `III. MENJODOHKAN (No. ${ranges.jodoh.start} – ${ranges.jodoh.end} • A–J)`,
+                    count: counts.jodoh,
+                    startNum: ranges.jodoh.start,
+                    rowsPerCol: Math.ceil(counts.jodoh / 2),
+                    cols: 10,
+                    labels: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'],
+                    isBox: false,
+                    isMulti: false,
+                    leftX: [0.084, 0.448],
+                    rightX: [0.522, 0.886]
+                });
+            }
+
+            const hasIsian = counts.isian > 0;
+            const isianRows = hasIsian ? Math.ceil(counts.isian / 2) : 0;
+
+            const topMargin = 0.285;
+            const bottomMargin = 0.968;
+            const availableH = bottomMargin - topMargin;
+
+            const totalRowUnits =
+                sections.reduce((acc, s) => acc + s.rowsPerCol + 1.35, 0) +
+                (hasIsian ? isianRows * 1.15 + 1.35 : 0);
+
+            const rowUnitH = totalRowUnits > 0 ? Math.min(0.024, availableH / totalRowUnits) : 0.02;
+            const headerGapH = rowUnitH * 1.15;
+            const sectionGapH = rowUnitH * 0.45;
+
+            let curY = topMargin;
+            sections.forEach(sec => {
+                sec.headerY = curY;
+                sec.yStart = curY + headerGapH;
+                sec.yEnd = sec.yStart + sec.rowsPerCol * rowUnitH;
+                curY = sec.yEnd + sectionGapH;
+            });
+
+            let isianArea = null;
+            if (hasIsian) {
+                isianArea = {
+                    title: `IV. ISIAN SINGKAT (No. ${ranges.isian.start} – ${ranges.isian.end})`,
+                    count: counts.isian,
+                    startNum: ranges.isian.start,
+                    rowsPerCol: isianRows,
+                    headerY: curY,
+                    xStart: 0.015,
+                    xEnd: 0.985,
+                    yStart: curY,
+                    yEnd: Math.min(bottomMargin, curY + headerGapH + isianRows * rowUnitH * 1.15 + 0.01)
+                };
+            }
+
+            return { nopes, sections, isianArea, rowUnitH, ranges };
+        }
+
+        function processLJKImage(sourceElement) {
+            currentScanData.imageSource = sourceElement;
+            const thresholdPercent = parseInt(document.getElementById('omr-threshold-slider').value, 10);
+
+            document.getElementById('canvas-placeholder').classList.add('hidden');
+            document.getElementById('calibration-bar').classList.remove('hidden');
+
+            const canvas = document.getElementById('omr-canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+            const stdW = 800;
+            const stdH = 1130;
+            canvas.width = stdW;
+            canvas.height = stdH;
+
+            const rawCanvas = document.createElement('canvas');
+            rawCanvas.width = stdW;
+            rawCanvas.height = stdH;
+            const rawCtx = rawCanvas.getContext('2d', { willReadFrequently: true });
+            rawCtx.drawImage(sourceElement, 0, 0, stdW, stdH);
+
+            const anchors = detectFourCornerAnchors(rawCtx, stdW, stdH);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, stdW, stdH);
+            ctx.drawImage(
+                rawCanvas,
+                anchors.cropX, anchors.cropY, anchors.cropW, anchors.cropH,
+                0, 0, stdW, stdH
+            );
+
+            const imgData = ctx.getImageData(0, 0, stdW, stdH);
+            const grayMap = buildAdaptiveBinaryMap(imgData, stdW, stdH);
+            ctx.putImageData(imgData, 0, 0);
+
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(4, 4, stdW - 8, stdH - 8);
+
+            const activeKey = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]);
+            const layout = computeDynamicLJKLayout(activeKey.counts);
+
+            const detectedNopes = readNomorPesertaOMR(ctx, grayMap, stdW, stdH, layout.nopes, thresholdPercent);
+            currentScanData.nopes = detectedNopes;
+            document.getElementById('detected-nopes').value = detectedNopes;
+            lookupStudentByNopes(detectedNopes);
+
+            currentScanData.pg = {};
+            currentScanData.pgk = {};
+            currentScanData.jodoh = {};
+
+            layout.sections.forEach(sec => {
+                const res = readDynamicGridSection(ctx, grayMap, stdW, stdH, sec, activeKey[sec.type], thresholdPercent);
+                currentScanData[sec.type] = res;
+            });
+
+            if (layout.isianArea) {
+                renderIsianCropPreview(rawCanvas, anchors, layout.isianArea);
+            }
+
+            evaluateCurrentAnswers();
+            document.getElementById('scan-status-badge').innerHTML = `<span class="text-emerald-600 font-bold">✓ Berhasil Dipindai</span>`;
+        }
+
+        function reprocessCurrentImage(val) {
+            document.getElementById('threshold-val-label').textContent = `${val}%`;
+            if (currentScanData.imageSource) {
+                processLJKImage(currentScanData.imageSource);
+            }
+        }
+
+        function detectFourCornerAnchors(ctx, w, h) {
+            const data = ctx.getImageData(0, 0, w, h).data;
+            const isDark = (x, y) => {
+                const idx = (Math.floor(y) * w + Math.floor(x)) * 4;
+                const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+                return lum < 95;
+            };
+
+            const findCornerBlock = (xMin, xMax, yMin, yMax, isLeft, isTop) => {
+                let bestX = isLeft ? xMin : xMax;
+                let bestY = isTop ? yMin : yMax;
+                let found = false;
+
+                for (let y = yMin; y < yMax; y += 4) {
+                    for (let x = xMin; x < xMax; x += 4) {
+                        if (isDark(x, y) && isDark(x + 10, y) && isDark(x, y + 10) && isDark(x + 10, y + 10)) {
+                            if (!found) {
+                                bestX = x; bestY = y; found = true;
+                            } else {
+                                if (isLeft && x < bestX) bestX = x;
+                                if (!isLeft && x + 14 > bestX) bestX = x + 14;
+                                if (isTop && y < bestY) bestY = y;
+                                if (!isTop && y + 14 > bestY) bestY = y + 14;
+                            }
+                        }
+                    }
+                }
+                return { x: bestX, y: bestY, found };
+            };
+
+            const tl = findCornerBlock(10, w * 0.25, 10, h * 0.22, true, true);
+            const tr = findCornerBlock(w * 0.75, w - 10, 10, h * 0.22, false, true);
+            const bl = findCornerBlock(10, w * 0.25, h * 0.78, h - 10, true, false);
+            const br = findCornerBlock(w * 0.75, w - 10, h * 0.78, h - 10, false, false);
+
+            if (tl.found && tr.found && bl.found && br.found) {
+                const cropX = Math.min(tl.x, bl.x);
+                const cropY = Math.min(tl.y, tr.y);
+                const rightX = Math.max(tr.x, br.x);
+                const bottomY = Math.max(bl.y, br.y);
+                const cropW = rightX - cropX;
+                const cropH = bottomY - cropY;
+
+                if (cropW > w * 0.55 && cropH > h * 0.65) {
+                    return { cropX, cropY, cropW, cropH };
+                }
+            }
+            return { cropX: 0, cropY: 0, cropW: w, cropH: h };
+        }
+
+        function buildAdaptiveBinaryMap(imgData, w, h) {
+            const data = imgData.data;
+            const lum = new Float32Array(w * h);
+            let sum = 0;
+
+            for (let i = 0; i < w * h; i++) {
+                const idx = i * 4;
+                const val = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+                lum[i] = val;
+                sum += val;
+            }
+
+            const meanLum = sum / (w * h);
+            const cutoff = Math.min(185, Math.max(105, meanLum * 0.74));
+
+            const binary = new Uint8Array(w * h);
+            for (let i = 0; i < w * h; i++) {
+                binary[i] = lum[i] < cutoff ? 1 : 0;
+            }
+            return binary;
+        }
+
+        function getFillRatio(binaryMap, w, h, cx, cy, rx, ry) {
+            let darkCount = 0;
+            let totalCount = 0;
+            const innerRx = Math.max(2, rx * 0.65);
+            const innerRy = Math.max(2, ry * 0.65);
+
+            const x0 = Math.max(0, Math.floor(cx - innerRx));
+            const x1 = Math.min(w - 1, Math.ceil(cx + innerRx));
+            const y0 = Math.max(0, Math.floor(cy - innerRy));
+            const y1 = Math.min(h - 1, Math.ceil(cy + innerRy));
+
+            for (let y = y0; y <= y1; y++) {
+                for (let x = x0; x <= x1; x++) {
+                    const dx = (x - cx) / innerRx;
+                    const dy = (y - cy) / innerRy;
+                    if (dx * dx + dy * dy <= 1.0) {
+                        totalCount++;
+                        if (binaryMap[y * w + x] === 1) darkCount++;
+                    }
+                }
+            }
+            return totalCount > 0 ? (darkCount / totalCount) * 100 : 0;
+        }
+
+        function readNomorPesertaOMR(ctx, binaryMap, w, h, cfg, thresholdPercent) {
+            const areaW = (cfg.xEnd - cfg.xStart) * w;
+            const areaH = (cfg.yEnd - cfg.yStart) * h;
+            const cellW = areaW / cfg.cols;
+            const cellH = areaH / cfg.rows;
+
+            let nopesResult = '';
+
+            for (let col = 0; col < cfg.cols; col++) {
+                let bestDigit = '?';
+                let maxFill = 0;
+
+                for (let row = 0; row < cfg.rows; row++) {
+                    const cx = cfg.xStart * w + (col + 0.5) * cellW;
+                    const cy = cfg.yStart * h + (row + 0.5) * cellH;
+                    const fill = getFillRatio(binaryMap, w, h, cx, cy, cellW * 0.36, cellH * 0.42);
+
+                    if (fill > maxFill) {
+                        maxFill = fill;
+                        bestDigit = String(row);
+                    }
+                }
+
+                if (maxFill >= thresholdPercent * 0.85) {
+                    nopesResult += bestDigit;
+                    const digitRow = parseInt(bestDigit, 10);
+                    const cx = cfg.xStart * w + (col + 0.5) * cellW;
+                    const cy = cfg.yStart * h + (digitRow + 0.5) * cellH;
+                    ctx.strokeStyle = '#059669';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(cx - cellW * 0.32, cy - cellH * 0.4, cellW * 0.64, cellH * 0.8);
+                } else {
+                    nopesResult += '0';
+                }
+            }
+            return nopesResult;
+        }
+
+        function readDynamicGridSection(ctx, binaryMap, w, h, sec, keySection, thresholdPercent) {
+            const answers = {};
+            const halfCount = sec.rowsPerCol;
+            const sides = [
+                { xStart: sec.leftX[0], xEnd: sec.leftX[1], localStart: 1, itemCount: Math.min(halfCount, sec.count) },
+                { xStart: sec.rightX[0], xEnd: sec.rightX[1], localStart: halfCount + 1, itemCount: Math.max(0, sec.count - halfCount) }
+            ];
+
+            sides.forEach(side => {
+                if (side.itemCount <= 0) return;
+                const areaW = (side.xEnd - side.xStart) * w;
+                const areaH = (sec.yEnd - sec.yStart) * h;
+                const cellW = areaW / sec.cols;
+                const cellH = areaH / halfCount;
+                const markerR = Math.min(cellW, cellH) * 0.38;
+
+                for (let r = 0; r < side.itemCount; r++) {
+                    const localIdx = side.localStart + r;
+                    const detectedOptions = [];
+
+                    for (let c = 0; c < sec.cols; c++) {
+                        const label = sec.labels[c];
+                        const cx = side.xStart * w + (c + 0.5) * cellW;
+                        const cy = sec.yStart * h + (r + 0.5) * cellH;
+                        const fill = getFillRatio(binaryMap, w, h, cx, cy, cellW * 0.36, cellH * 0.36);
+
+                        if (fill >= thresholdPercent) {
+                            detectedOptions.push({ label, fill, cx, cy });
+                        }
+                    }
+
+                    if (sec.isMulti) {
+                        const selectedLabels = detectedOptions.map(o => o.label).sort();
+                        answers[localIdx] = selectedLabels;
+                        const expected = (keySection[localIdx] || []).slice().sort();
+                        const isCorrect = selectedLabels.length > 0 && JSON.stringify(selectedLabels) === JSON.stringify(expected);
+
+                        detectedOptions.forEach(opt => {
+                            drawOverlayMarker(ctx, opt.cx, opt.cy, markerR, isCorrect ? '#10b981' : '#f43f5e');
+                        });
+                    } else {
+                        if (detectedOptions.length === 1) {
+                            const chosen = detectedOptions[0];
+                            answers[localIdx] = chosen.label;
+                            const isCorrect = chosen.label === keySection[localIdx];
+                            drawOverlayMarker(ctx, chosen.cx, chosen.cy, markerR, isCorrect ? '#10b981' : '#f43f5e');
+                        } else if (detectedOptions.length > 1) {
+                            answers[localIdx] = detectedOptions.map(o => o.label).join(',');
+                            detectedOptions.forEach(opt => {
+                                drawOverlayMarker(ctx, opt.cx, opt.cy, markerR, '#f59e0b');
+                            });
+                        } else {
+                            answers[localIdx] = '';
+                        }
+                    }
+                }
+            });
+
+            return answers;
+        }
+
+        function drawOverlayMarker(ctx, cx, cy, radius, color) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color + '33';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.max(5, radius), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function renderIsianCropPreview(rawCanvas, anchors, isianArea) {
+            const cropCanvas = document.getElementById('isian-crop-canvas');
+            const ctx = cropCanvas.getContext('2d');
+
+            const sx = anchors.cropX + isianArea.xStart * anchors.cropW;
+            const sy = anchors.cropY + isianArea.yStart * anchors.cropH;
+            const sw = (isianArea.xEnd - isianArea.xStart) * anchors.cropW;
+            const sh = (isianArea.yEnd - isianArea.yStart) * anchors.cropH;
+
+            cropCanvas.width = 760;
+            cropCanvas.height = Math.max(80, Math.round(760 * (sh / sw)));
+            ctx.drawImage(rawCanvas, sx, sy, sw, sh, 0, 0, cropCanvas.width, cropCanvas.height);
+        }
+
+        // -------------------------------------------------------------
+        // 5. CETAK / DOWNLOAD PDF LJK DINAMIS (A4)
+        // -------------------------------------------------------------
+        function renderLJKDocumentToCanvas(targetCanvas, options = {}) {
+            const {
+                examTitle = 'ASESMEN SUMATIF AKHIR SEMESTER GANJIL 2026/2027',
+                includeMapel = true,
+                mapelName = appState.activeMapel,
+                counts = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]).counts,
+                fillStudent = null,
+                fillKey = null
+            } = options;
+
+            const layout = computeDynamicLJKLayout(counts);
+            const W = 1240, H = 1754;
+            targetCanvas.width = W;
+            targetCanvas.height = H;
+            const ctx = targetCanvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(32, 32, W - 64, H - 64);
+
+            const anchorSize = 48;
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(44, 44, anchorSize, anchorSize);
+            ctx.fillRect(W - 44 - anchorSize, 44, anchorSize, anchorSize);
+            ctx.fillRect(44, H - 44 - anchorSize, anchorSize, anchorSize);
+            ctx.fillRect(W - 44 - anchorSize, H - 44 - anchorSize, anchorSize, anchorSize);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 30px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('LEMBAR JAWABAN KOMPUTER (LJK)', W / 2, 82);
+
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.fillText('MA MIFTAHUL ANWAR', W / 2, 112);
+
+            ctx.font = '600 17px Inter, sans-serif';
+            ctx.fillStyle = '#334155';
+            ctx.fillText(examTitle.toUpperCase(), W / 2, 138);
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(54, 156);
+            ctx.lineTo(W - 54, 156);
+            ctx.stroke();
+
+            const ax = 44, ay = 44, aw = W - 88, ah = H - 88;
+
+            const idX = 56, idY = 174, idW = 535, idH = 215;
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.8;
+            ctx.strokeRect(idX, idY, idW, idH);
+
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(idX + 1, idY + 1, idW - 2, 32);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 15px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('IDENTITAS PESERTA UJIAN', idX + 14, idY + 22);
+
+            const idRows = [
+                { label: 'Nama', val: fillStudent ? fillStudent.nama : '' },
+                { label: 'Kelas', val: fillStudent ? fillStudent.kelas : '' },
+                { label: 'Hari', val: '' },
+                { label: 'Mata Pelajaran', val: includeMapel ? mapelName : '' }
+            ];
+
+            idRows.forEach((row, idx) => {
+                const ry = idY + 62 + idx * 38;
+                ctx.fillStyle = '#1e293b';
+                ctx.font = '600 15px Inter, sans-serif';
+                ctx.fillText(row.label, idX + 14, ry);
+                ctx.fillText(':', idX + 145, ry);
+
+                if (row.val) {
+                    ctx.font = 'bold 15px Inter, sans-serif';
+                    ctx.fillText(row.val, idX + 160, ry);
+                } else {
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(idX + 158, ry + 3);
+                    ctx.lineTo(idX + idW - 14, ry + 3);
+                    ctx.stroke();
+                }
+            });
+
+            const guideY = idY + idH + 14;
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(idX, guideY, idW, 86);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.fillText('PETUNJUK PENGISIAN:', idX + 12, guideY + 20);
+            ctx.font = '12px Inter, sans-serif';
+            ctx.fillStyle = '#334155';
+            ctx.fillText('1. Gunakan pensil 2B atau pulpen hitam pekat.', idX + 12, guideY + 40);
+            ctx.fillText('2. Hitamkan bulatan/kotak jawaban secara penuh & merata.', idX + 12, guideY + 58);
+            ctx.fillText('3. Jangan melipat atau mengotori 4 kotak hitam di sudut kertas.', idX + 12, guideY + 76);
+
+            // Grid Nomor Peserta 8 Digit
+            const npCfg = layout.nopes;
+            const npLeft = ax + npCfg.xStart * aw;
+            const npTop = ay + npCfg.yStart * ah;
+            const npW = (npCfg.xEnd - npCfg.xStart) * aw;
+            const npH = (npCfg.yEnd - npCfg.yStart) * ah;
+            const npCellW = npW / npCfg.cols;
+            const npCellH = npH / npCfg.rows;
+
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.8;
+            ctx.strokeRect(npLeft - 8, npTop - 68, npW + 16, npH + 76);
+
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(npLeft - 7, npTop - 67, npW + 14, 28);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 14px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('NOMOR PESERTA (8 DIGIT)', npLeft + npW / 2, npTop - 48);
+
+            for (let c = 0; c < 8; c++) {
+                const bx = npLeft + c * npCellW + 6;
+                const by = npTop - 34;
+                const bw = npCellW - 12;
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(bx, by, bw, 28);
+
+                if (fillStudent && fillStudent.nopes) {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 17px monospace';
+                    ctx.fillText(fillStudent.nopes[c] || '', bx + bw / 2, by + 20);
+                }
+            }
+
+            const nopesStr = fillStudent ? (fillStudent.nopes || '') : '';
+            for (let c = 0; c < 8; c++) {
+                const targetDigit = nopesStr ? parseInt(nopesStr[c], 10) : -1;
+                for (let r = 0; r < 10; r++) {
+                    const cx = npLeft + (c + 0.5) * npCellW;
+                    const cy = npTop + (r + 0.5) * npCellH;
+                    const isFilled = r === targetDigit;
+
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
+                    ctx.fillStyle = isFilled ? '#0f172a' : '#ffffff';
+                    ctx.fill();
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 1.4;
+                    ctx.stroke();
+
+                    if (!isFilled) {
+                        ctx.fillStyle = '#475569';
+                        ctx.font = 'bold 11px Inter, sans-serif';
+                        ctx.fillText(String(r), cx, cy + 4);
+                    }
+                }
+            }
+
+            // Gambar setiap bagian soal yang aktif (jumlah > 0)
+            layout.sections.forEach(sec => {
+                const hTop = ay + sec.headerY * ah;
+                const hHeight = Math.max(24, (sec.yStart - sec.headerY) * ah - 6);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(ax + 12, hTop, aw - 24, hHeight);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(ax + 12, hTop, aw - 24, hHeight);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 14px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(sec.title, ax + 22, hTop + hHeight * 0.68);
+
+                const halfCount = sec.rowsPerCol;
+                const sides = [
+                    { xStart: sec.leftX[0], xEnd: sec.leftX[1], localStart: 1, itemCount: Math.min(halfCount, sec.count) },
+                    { xStart: sec.rightX[0], xEnd: sec.rightX[1], localStart: halfCount + 1, itemCount: Math.max(0, sec.count - halfCount) }
+                ];
+
+                sides.forEach(side => {
+                    if (side.itemCount <= 0) return;
+                    const sLeft = ax + side.xStart * aw;
+                    const sTop = ay + sec.yStart * ah;
+                    const sW = (side.xEnd - side.xStart) * aw;
+                    const sH = (sec.yEnd - sec.yStart) * ah;
+                    const cW = sW / sec.cols;
+                    const cH = sH / halfCount;
+                    const shapeR = Math.max(8, Math.min(12.5, Math.min(cW, cH) * 0.36));
+
+                    for (let r = 0; r < side.itemCount; r++) {
+                        const localIdx = side.localStart + r;
+                        const dispNum = sec.startNum + localIdx - 1;
+                        const cy = sTop + (r + 0.5) * cH;
+
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = 'bold 14px Inter, sans-serif';
+                        ctx.textAlign = 'right';
+                        ctx.fillText(`${dispNum}.`, sLeft - 10, cy + 5);
+
+                        let simAns = [];
+                        if (fillKey) {
+                            const keyMap = fillKey[sec.type] || {};
+                            if (sec.isMulti) {
+                                const k = keyMap[localIdx] || ['A', 'B'];
+                                simAns = Math.random() < 0.85 ? k : ['A', 'D'];
+                            } else {
+                                const k = keyMap[localIdx] || 'A';
+                                const randOpt = sec.labels[Math.floor(Math.random() * sec.labels.length)];
+                                simAns = [Math.random() < 0.85 ? k : randOpt];
+                            }
+                        }
+
+                        for (let c = 0; c < sec.cols; c++) {
+                            const lbl = sec.labels[c];
+                            const cx = sLeft + (c + 0.5) * cW;
+                            const isFilled = simAns.includes(lbl);
+
+                            ctx.fillStyle = isFilled ? '#0f172a' : '#ffffff';
+                            ctx.strokeStyle = '#1e293b';
+                            ctx.lineWidth = 1.5;
+
+                            if (sec.isBox) {
+                                ctx.fillRect(cx - shapeR, cy - shapeR, shapeR * 2, shapeR * 2);
+                                ctx.strokeRect(cx - shapeR, cy - shapeR, shapeR * 2, shapeR * 2);
+                            } else {
+                                ctx.beginPath();
+                                ctx.arc(cx, cy, shapeR, 0, Math.PI * 2);
+                                ctx.fill();
+                                ctx.stroke();
+                            }
+
+                            if (!isFilled) {
+                                ctx.fillStyle = '#475569';
+                                ctx.font = `bold ${shapeR < 10 ? 10 : 11}px Inter, sans-serif`;
+                                ctx.textAlign = 'center';
+                                ctx.fillText(lbl, cx, cy + 4);
+                            }
+                        }
+                    }
+                });
+            });
+
+            // Bagian IV: Isian Singkat
+            if (layout.isianArea) {
+                const isA = layout.isianArea;
+                const isTop = ay + isA.headerY * ah;
+                const hHeight = Math.max(24, layout.rowUnitH * ah * 1.15 - 6);
+
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(ax + 12, isTop, aw - 24, hHeight);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(ax + 12, isTop, aw - 24, hHeight);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 14px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(isA.title, ax + 22, isTop + hHeight * 0.68);
+
+                const halfIsian = isA.rowsPerCol;
+                const bodyTop = isTop + hHeight + 12;
+                const bodyH = Math.max(40, (ay + isA.yEnd * ah) - bodyTop - 6);
+                const rowStep = bodyH / halfIsian;
+
+                const sampleHandwriting = [
+                    '125 cm²', 'x = 4', 'Hukum Newton II', '3,14', 'Fotosintesis',
+                    '17 Agustus 1945', 'Al-Khawarizmi', '60 km/jam', '90 derajat', '24'
+                ];
+
+                for (let idx = 0; idx < isA.count; idx++) {
+                    const isRight = idx >= halfIsian;
+                    const r = isRight ? idx - halfIsian : idx;
+                    const dispNum = isA.startNum + idx;
+                    const rowY = bodyTop + (r + 0.65) * rowStep;
+                    const colX = isRight ? W / 2 + 12 : ax + 24;
+                    const lineEndX = isRight ? W - 64 : W / 2 - 24;
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 14px Inter, sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`${dispNum}.`, colX, rowY);
+
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 1.3;
+                    ctx.beginPath();
+                    ctx.moveTo(colX + 34, rowY + 4);
+                    ctx.lineTo(lineEndX, rowY + 4);
+                    ctx.stroke();
+
+                    if (fillStudent) {
+                        ctx.fillStyle = '#1e3a8a';
+                        ctx.font = 'italic 16px Georgia, serif';
+                        ctx.fillText(sampleHandwriting[idx % sampleHandwriting.length], colX + 44, rowY);
+                    }
+                }
+            }
+        }
+
+        function openLJKPrintModal() {
+            const selectedMapel = document.getElementById('kunci-select-mapel')?.value || appState.activeMapel;
+            const key = ensureValidKeyStructure(appState.answerKeys[selectedMapel]);
+            const ranges = getQuestionRanges(key.counts);
+
+            document.getElementById('ljk-modal-mapel-name').textContent = selectedMapel;
+            const parts = [];
+            if (key.counts.pg > 0) parts.push(`• Pilihan Ganda: ${key.counts.pg} soal (No. ${ranges.pg.start}–${ranges.pg.end})`);
+            if (key.counts.pgk > 0) parts.push(`• PG Kompleks: ${key.counts.pgk} soal (No. ${ranges.pgk.start}–${ranges.pgk.end})`);
+            if (key.counts.jodoh > 0) parts.push(`• Menjodohkan: ${key.counts.jodoh} soal (No. ${ranges.jodoh.start}–${ranges.jodoh.end})`);
+            if (key.counts.isian > 0) parts.push(`• Isian Singkat: ${key.counts.isian} soal (No. ${ranges.isian.start}–${ranges.isian.end})`);
+            parts.push(`Total Keseluruhan: ${ranges.total} Soal`);
+
+            document.getElementById('ljk-structure-summary').innerHTML = parts.join('<br>');
+            document.getElementById('ljk-print-modal').classList.remove('hidden');
+            renderPrintableLJKCanvas();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeLJKPrintModal() {
+            document.getElementById('ljk-print-modal').classList.add('hidden');
+        }
+
+        function renderPrintableLJKCanvas() {
+            const canvas = document.getElementById('ljk-template-canvas');
+            const selectedMapel = document.getElementById('kunci-select-mapel')?.value || appState.activeMapel;
+            const key = ensureValidKeyStructure(appState.answerKeys[selectedMapel]);
+            const title = document.getElementById('ljk-exam-title').value || 'ASESMEN SUMATIF AKHIR SEMESTER';
+            const incMapel = document.getElementById('ljk-include-mapel').checked;
+            renderLJKDocumentToCanvas(canvas, {
+                examTitle: title,
+                includeMapel: incMapel,
+                mapelName: selectedMapel,
+                counts: key.counts
+            });
+        }
+
+        function triggerPrintLJK() {
+            const canvas = document.getElementById('ljk-template-canvas');
+            const printImg = document.getElementById('ljk-print-img');
+            printImg.src = canvas.toDataURL('image/png', 1.0);
+
+            document.body.classList.add('printing-ljk');
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                    document.body.classList.remove('printing-ljk');
+                }, 500);
+            }, 150);
+        }
+
+        function downloadLJKAsPNG() {
+            const canvas = document.getElementById('ljk-template-canvas');
+            const selectedMapel = document.getElementById('kunci-select-mapel')?.value || appState.activeMapel;
+            const link = document.createElement('a');
+            link.download = `LJK_${selectedMapel.replace(/[^a-zA-Z0-9]/g, '_')}_MA_Miftahul_Anwar.png`;
+            link.href = canvas.toDataURL('image/png', 1.0);
+            link.click();
+            showToast('Template LJK (PNG resolusi tinggi) berhasil diunduh!', 'success');
+        }
+
+        // -------------------------------------------------------------
+        // 6. GENERATOR SIMULASI LJK TERISI (DINAMIS SESUAI MAPEL)
+        // -------------------------------------------------------------
+        function runAutoDemoScan() {
+            const sampleStudent = appState.students[Math.floor(Math.random() * appState.students.length)] || {
+                nopes: '26110001', nama: 'Ahmad Fauzi Al-Ghifari', kelas: 'XII IPA 1'
+            };
+            const activeKey = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]);
+
+            const demoCanvas = document.createElement('canvas');
+            renderLJKDocumentToCanvas(demoCanvas, {
+                examTitle: 'ASESMEN SUMATIF AKHIR SEMESTER GANJIL 2026/2027',
+                includeMapel: true,
+                mapelName: appState.activeMapel,
+                counts: activeKey.counts,
+                fillStudent: sampleStudent,
+                fillKey: activeKey
+            });
+
+            currentScanData.isianRatio = {};
+            for (let i = 1; i <= activeKey.counts.isian; i++) {
+                currentScanData.isianRatio[i] = i <= Math.ceil(activeKey.counts.isian * 0.8) ? 1 : 0;
+            }
+            renderIsianChecklist();
+
+            processLJKImage(demoCanvas);
+            showToast(`Simulasi scan (${getQuestionRanges(activeKey.counts).total} soal) berhasil untuk ${sampleStudent.nama}!`, 'success');
+        }
+
+        // -------------------------------------------------------------
+        // 7. PENCOCOKAN DATA SISWA & KOREKSI ISIAN SINGKAT
+        // -------------------------------------------------------------
+        function lookupStudentByNopes(nopes) {
+            const clean = nopes.trim();
+            currentScanData.nopes = clean;
+            const found = appState.students.find(s => s.nopes === clean);
+
+            if (found) {
+                currentScanData.nama = found.nama;
+                currentScanData.kelas = found.kelas;
+                document.getElementById('detected-nama').textContent = found.nama;
+                document.getElementById('detected-nama').className = 'font-bold text-base text-slate-900 mt-0.5 truncate';
+                document.getElementById('detected-kelas').textContent = found.kelas;
+            } else {
+                currentScanData.nama = clean ? `Peserta (${clean})` : '-';
+                currentScanData.kelas = 'Belum Terdaftar';
+                document.getElementById('detected-nama').textContent = clean ? `Tidak ditemukan di database` : '-';
+                document.getElementById('detected-nama').className = 'font-semibold text-sm text-amber-600 mt-0.5 truncate';
+                document.getElementById('detected-kelas').textContent = '-';
+            }
+        }
+
+        function renderIsianChecklist() {
+            const card = document.getElementById('isian-verification-card');
+            const container = document.getElementById('isian-checklist-container');
+            const activeKey = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]);
+            const ranges = getQuestionRanges(activeKey.counts);
+
+            if (ranges.isian.count <= 0) {
+                card.classList.add('hidden');
+                return;
+            }
+            card.classList.remove('hidden');
+            document.getElementById('isian-card-title').innerHTML = `<i data-lucide="pen-tool" class="w-4 h-4 text-teal-600"></i> Verifikasi Isian Singkat (No. ${ranges.isian.start} – ${ranges.isian.end})`;
+
+            let html = '';
+            for (let i = 1; i <= ranges.isian.count; i++) {
+                const dispNum = ranges.isian.start + i - 1;
+                const ratio = currentScanData.isianRatio[i] ?? 0;
+                const refAns = activeKey.isian[i] || '-';
+                const w = Number(activeKey.weights[`isian_${i}`] ?? 1);
+                const halfW = Number((w / 2).toFixed(2));
+
+                html += `
+                <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                    <div class="min-w-0 pr-2">
+                        <span class="font-bold text-xs text-slate-800">No. ${dispNum} <span class="text-[10px] font-semibold text-teal-700">(Bobot: ${w})</span></span>
+                        <span class="text-[11px] text-slate-500 block truncate" title="Kunci: ${refAns}">Kunci: <b>${refAns}</b></span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="toggleIsianScore(${i}, 1)" class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${ratio === 1 ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-300'}" title="Benar Penuh">
+                            +${w}
+                        </button>
+                        <button onclick="toggleIsianScore(${i}, 0.5)" class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${ratio === 0.5 ? 'bg-amber-500 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-300'}" title="Setengah Benar">
+                            +${halfW}
+                        </button>
+                        <button onclick="toggleIsianScore(${i}, 0)" class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${ratio === 0 ? 'bg-rose-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-300'}" title="Salah">
+                            0
+                        </button>
+                    </div>
+                </div>`;
+            }
+            container.innerHTML = html;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function toggleIsianScore(localIdx, ratio) {
+            currentScanData.isianRatio[localIdx] = ratio;
+            renderIsianChecklist();
+            evaluateCurrentAnswers();
+        }
+
+        function setAllIsian(ratioVal) {
+            const activeKey = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]);
+            for (let i = 1; i <= activeKey.counts.isian; i++) {
+                currentScanData.isianRatio[i] = ratioVal;
+            }
+            renderIsianChecklist();
+            evaluateCurrentAnswers();
+        }
+
+        function evaluateCurrentAnswers() {
+            const key = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]);
+            const ranges = getQuestionRanges(key.counts);
+            const w = key.weights;
+
+            document.getElementById('label-range-pg').textContent = ranges.pg.count > 0 ? `PG (${ranges.pg.start}-${ranges.pg.end})` : 'PG (0)';
+            document.getElementById('label-range-pgk').textContent = ranges.pgk.count > 0 ? `PGK (${ranges.pgk.start}-${ranges.pgk.end})` : 'PGK (0)';
+            document.getElementById('label-range-jodoh').textContent = ranges.jodoh.count > 0 ? `Jodoh (${ranges.jodoh.start}-${ranges.jodoh.end})` : 'Jodoh (0)';
+            document.getElementById('label-range-isian').textContent = ranges.isian.count > 0 ? `Isian (${ranges.isian.start}-${ranges.isian.end})` : 'Isian (0)';
+
+            let scorePG = 0, maxPG = 0;
+            for (let i = 1; i <= ranges.pg.count; i++) {
+                const qw = Number(w[`pg_${i}`] ?? 1);
+                maxPG += qw;
+                if (currentScanData.pg[i] && currentScanData.pg[i] === key.pg[i]) {
+                    scorePG += qw;
+                }
+            }
+
+            let scorePGK = 0, maxPGK = 0;
+            for (let i = 1; i <= ranges.pgk.count; i++) {
+                const qw = Number(w[`pgk_${i}`] ?? 3);
+                maxPGK += qw;
+                const ans = (currentScanData.pgk[i] || []).slice().sort();
+                const expected = (key.pgk[i] || []).slice().sort();
+                if (ans.length > 0 && JSON.stringify(ans) === JSON.stringify(expected)) {
+                    scorePGK += qw;
+                }
+            }
+
+            let scoreJodoh = 0, maxJodoh = 0;
+            for (let i = 1; i <= ranges.jodoh.count; i++) {
+                const qw = Number(w[`jodoh_${i}`] ?? 1);
+                maxJodoh += qw;
+                if (currentScanData.jodoh[i] && currentScanData.jodoh[i] === key.jodoh[i]) {
+                    scoreJodoh += qw;
+                }
+            }
+
+            let scoreIsian = 0, maxIsian = 0;
+            for (let i = 1; i <= ranges.isian.count; i++) {
+                const qw = Number(w[`isian_${i}`] ?? 1);
+                maxIsian += qw;
+                scoreIsian += qw * (currentScanData.isianRatio[i] ?? 0);
+            }
+
+            scorePG = Number(scorePG.toFixed(2));
+            scorePGK = Number(scorePGK.toFixed(2));
+            scoreJodoh = Number(scoreJodoh.toFixed(2));
+            scoreIsian = Number(scoreIsian.toFixed(2));
+
+            const totalRaw = Number((scorePG + scorePGK + scoreJodoh + scoreIsian).toFixed(2));
+            const maxTotal = Number((maxPG + maxPGK + maxJodoh + maxIsian).toFixed(2));
+
+            let final100 = 0;
+            if (key.calcMode === 'direct') {
+                final100 = totalRaw;
+                document.getElementById('final-score-mode-badge').textContent = 'Total Nilai';
+                document.getElementById('scoring-formula-info').textContent = 'Mode Poin Langsung';
+            } else {
+                final100 = maxTotal > 0 ? Number(((totalRaw / maxTotal) * 100).toFixed(2)) : 0;
+                document.getElementById('final-score-mode-badge').textContent = 'Nilai (100)';
+                document.getElementById('scoring-formula-info').textContent = 'Konversi Skala 100';
+            }
+
+            document.getElementById('score-pg').textContent = scorePG;
+            document.getElementById('max-pg-label').textContent = `/${maxPG}`;
+            document.getElementById('score-pgk').textContent = scorePGK;
+            document.getElementById('max-pgk-label').textContent = `/${maxPGK}`;
+            document.getElementById('score-jodoh').textContent = scoreJodoh;
+            document.getElementById('max-jodoh-label').textContent = `/${maxJodoh}`;
+            document.getElementById('score-isian').textContent = scoreIsian;
+            document.getElementById('max-isian-label').textContent = `/${maxIsian}`;
+            document.getElementById('score-final-100').textContent = final100;
+            document.getElementById('raw-points-label').textContent = `${totalRaw} / ${maxTotal}`;
+
+            return { scorePG, scorePGK, scoreJodoh, scoreIsian, totalRaw, maxTotal, final100 };
+        }
+
+        function saveCurrentScanResult() {
+            const nopes = document.getElementById('detected-nopes').value.trim();
+            if (!nopes) {
+                showToast('Nomor Peserta belum terdeteksi atau masih kosong!', 'error');
+                return;
+            }
+
+            const scores = evaluateCurrentAnswers();
+            const studentObj = appState.students.find(s => s.nopes === nopes);
+            const activeKey = ensureValidKeyStructure(appState.answerKeys[appState.activeMapel]);
+
+            const record = {
+                id: `${nopes}_${appState.activeMapel}`,
+                timestamp: new Date().toLocaleString('id-ID'),
+                nopes: nopes,
+                nama: studentObj ? studentObj.nama : `Peserta (${nopes})`,
+                kelas: studentObj ? studentObj.kelas : 'Umum',
+                mapel: appState.activeMapel,
+                countsSnapshot: { ...activeKey.counts },
+                ...scores,
+                answers: {
+                    pg: { ...currentScanData.pg },
+                    pgk: JSON.parse(JSON.stringify(currentScanData.pgk)),
+                    jodoh: { ...currentScanData.jodoh },
+                    isianRatio: { ...currentScanData.isianRatio }
+                }
+            };
+
+            const existingIdx = appState.results.findIndex(r => r.id === record.id);
+            if (existingIdx >= 0) {
+                appState.results[existingIdx] = record;
+            } else {
+                appState.results.unshift(record);
+            }
+
+            saveState();
+            renderRekapTable();
+            showToast(`Nilai ${record.nama} (${record.final100}) berhasil disimpan!`, 'success');
+        }
+
+        // -------------------------------------------------------------
+        // 8. MANAJEMEN JUMLAH SOAL, KUNCI JAWABAN & BOBOT PER MAPEL
+        // -------------------------------------------------------------
+        function updateSectionCounts() {
+            const mapel = document.getElementById('kunci-select-mapel').value || appState.activeMapel;
+            const key = ensureValidKeyStructure(appState.answerKeys[mapel]);
+
+            key.counts = {
+                pg: Math.max(0, Math.min(50, parseInt(document.getElementById('count-pg').value || '0', 10))),
+                pgk: Math.max(0, Math.min(30, parseInt(document.getElementById('count-pgk').value || '0', 10))),
+                jodoh: Math.max(0, Math.min(20, parseInt(document.getElementById('count-jodoh').value || '0', 10))),
+                isian: Math.max(0, Math.min(20, parseInt(document.getElementById('count-isian').value || '0', 10)))
+            };
+            appState.answerKeys[mapel] = key;
+            renderKeyForms(false);
+        }
+
+        function renderKeyForms(syncCountInputs = true) {
+            const selectedMapel = document.getElementById('kunci-select-mapel').value || appState.activeMapel;
+            appState.answerKeys[selectedMapel] = ensureValidKeyStructure(appState.answerKeys[selectedMapel]);
+            const key = appState.answerKeys[selectedMapel];
+            const ranges = getQuestionRanges(key.counts);
+
+            if (syncCountInputs) {
+                document.getElementById('count-pg').value = key.counts.pg;
+                document.getElementById('count-pgk').value = key.counts.pgk;
+                document.getElementById('count-jodoh').value = key.counts.jodoh;
+                document.getElementById('count-isian').value = key.counts.isian;
+            }
+
+            document.getElementById('total-soal-count-display').textContent = ranges.total;
+            document.getElementById('range-badge-pg').textContent = ranges.pg.count > 0 ? `No. ${ranges.pg.start}–${ranges.pg.end}` : 'Tidak ada';
+            document.getElementById('range-badge-pgk').textContent = ranges.pgk.count > 0 ? `No. ${ranges.pgk.start}–${ranges.pgk.end}` : 'Tidak ada';
+            document.getElementById('range-badge-jodoh').textContent = ranges.jodoh.count > 0 ? `No. ${ranges.jodoh.start}–${ranges.jodoh.end}` : 'Tidak ada';
+            document.getElementById('range-badge-isian').textContent = ranges.isian.count > 0 ? `No. ${ranges.isian.start}–${ranges.isian.end}` : 'Tidak ada';
+
+            document.getElementById('score-calc-mode').value = key.calcMode || 'scale100';
+
+            // 1. PG
+            const cardPG = document.getElementById('card-key-pg');
+            if (ranges.pg.count === 0) {
+                cardPG.classList.add('opacity-50');
+                document.getElementById('title-key-pg').textContent = 'I. Pilihan Ganda (0 Soal)';
+                document.getElementById('key-pg-container').innerHTML = `<p class="text-xs text-slate-400 italic py-4 text-center">Jumlah soal Pilihan Ganda diatur ke 0 untuk mapel ini.</p>`;
+            } else {
+                cardPG.classList.remove('opacity-50');
+                document.getElementById('title-key-pg').textContent = `I. Pilihan Ganda (No. ${ranges.pg.start}–${ranges.pg.end})`;
+                let pgHtml = '';
+                const opts5 = ['A', 'B', 'C', 'D', 'E'];
+                for (let i = 1; i <= ranges.pg.count; i++) {
+                    const dispNum = ranges.pg.start + i - 1;
+                    const qw = key.weights[`pg_${i}`] ?? 1;
+                    pgHtml += `
+                    <div class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+                        <span class="font-bold text-xs text-slate-700 w-10 shrink-0">No. ${dispNum}</span>
+                        <div class="flex gap-1">
+                            ${opts5.map(opt => `
+                                <button type="button" onclick="setKeyPG(${i}, '${opt}')" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-xs font-bold transition ${key.pg[i] === opt ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'}">
+                                    ${opt}
+                                </button>
+                            `).join('')}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0" title="Bobot Soal No. ${dispNum}">
+                            <span class="text-[10px] text-slate-400 font-semibold">Bobot:</span>
+                            <input type="number" value="${qw}" min="0" step="0.5" oninput="setQuestionWeight('pg', ${i}, this.value)" class="w-12 bg-white border border-slate-300 rounded-lg px-1.5 py-1 text-xs font-bold text-center text-blue-800 focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>`;
+                }
+                document.getElementById('key-pg-container').innerHTML = pgHtml;
+            }
+
+            // 2. PG Kompleks
+            const cardPGK = document.getElementById('card-key-pgk');
+            if (ranges.pgk.count === 0) {
+                cardPGK.classList.add('opacity-50');
+                document.getElementById('title-key-pgk').textContent = 'II. Pilihan Ganda Kompleks (0 Soal)';
+                document.getElementById('key-pgk-container').innerHTML = `<p class="text-xs text-slate-400 italic py-4 text-center">Jumlah soal PG Kompleks diatur ke 0 untuk mapel ini.</p>`;
+            } else {
+                cardPGK.classList.remove('opacity-50');
+                document.getElementById('title-key-pgk').textContent = `II. Pilihan Ganda Kompleks (No. ${ranges.pgk.start}–${ranges.pgk.end})`;
+                let pgkHtml = '';
+                const opts5 = ['A', 'B', 'C', 'D', 'E'];
+                for (let i = 1; i <= ranges.pgk.count; i++) {
+                    const dispNum = ranges.pgk.start + i - 1;
+                    const selectedArr = key.pgk[i] || [];
+                    const qw = key.weights[`pgk_${i}`] ?? 3;
+                    pgkHtml += `
+                    <div class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+                        <span class="font-bold text-xs text-slate-700 w-10 shrink-0">No. ${dispNum}</span>
+                        <div class="flex gap-1">
+                            ${opts5.map(opt => {
+                                const active = selectedArr.includes(opt);
+                                return `
+                                <button type="button" onclick="toggleKeyPGK(${i}, '${opt}')" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-xs font-bold transition ${active ? 'bg-purple-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'}">
+                                    ${opt}
+                                </button>`;
+                            }).join('')}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0" title="Bobot Soal No. ${dispNum}">
+                            <span class="text-[10px] text-slate-400 font-semibold">Bobot:</span>
+                            <input type="number" value="${qw}" min="0" step="0.5" oninput="setQuestionWeight('pgk', ${i}, this.value)" class="w-12 bg-white border border-slate-300 rounded-lg px-1.5 py-1 text-xs font-bold text-center text-purple-800 focus:outline-none focus:border-purple-500">
+                        </div>
+                    </div>`;
+                }
+                document.getElementById('key-pgk-container').innerHTML = pgkHtml;
+            }
+
+            // 3. Menjodohkan
+            const cardJodoh = document.getElementById('card-key-jodoh');
+            if (ranges.jodoh.count === 0) {
+                cardJodoh.classList.add('opacity-50');
+                document.getElementById('title-key-jodoh').textContent = 'III. Menjodohkan (0 Soal)';
+                document.getElementById('key-jodoh-container').innerHTML = `<p class="text-xs text-slate-400 italic py-4 text-center">Jumlah soal Menjodohkan diatur ke 0 untuk mapel ini.</p>`;
+            } else {
+                cardJodoh.classList.remove('opacity-50');
+                document.getElementById('title-key-jodoh').textContent = `III. Menjodohkan (No. ${ranges.jodoh.start}–${ranges.jodoh.end} • A–J)`;
+                const opts10 = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+                let jodohHtml = '';
+                for (let i = 1; i <= ranges.jodoh.count; i++) {
+                    const dispNum = ranges.jodoh.start + i - 1;
+                    const qw = key.weights[`jodoh_${i}`] ?? 1;
+                    jodohHtml += `
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+                        <span class="font-bold text-xs text-slate-700 w-10 shrink-0">No. ${dispNum}</span>
+                        <div class="flex flex-wrap gap-1">
+                            ${opts10.map(opt => `
+                                <button type="button" onclick="setKeyJodoh(${i}, '${opt}')" class="w-6 h-6 rounded-md text-[10px] font-bold transition ${key.jodoh[i] === opt ? 'bg-amber-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'}">
+                                    ${opt}
+                                </button>
+                            `).join('')}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0 ml-auto" title="Bobot Soal No. ${dispNum}">
+                            <span class="text-[10px] text-slate-400 font-semibold">Bobot:</span>
+                            <input type="number" value="${qw}" min="0" step="0.5" oninput="setQuestionWeight('jodoh', ${i}, this.value)" class="w-12 bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-xs font-bold text-center text-amber-800 focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>`;
+                }
+                document.getElementById('key-jodoh-container').innerHTML = jodohHtml;
+            }
+
+            // 4. Isian Singkat
+            const cardIsian = document.getElementById('card-key-isian');
+            if (ranges.isian.count === 0) {
+                cardIsian.classList.add('opacity-50');
+                document.getElementById('title-key-isian').textContent = 'IV. Isian Singkat (0 Soal)';
+                document.getElementById('key-isian-container').innerHTML = `<p class="text-xs text-slate-400 italic py-4 text-center">Jumlah soal Isian Singkat diatur ke 0 untuk mapel ini.</p>`;
+            } else {
+                cardIsian.classList.remove('opacity-50');
+                document.getElementById('title-key-isian').textContent = `IV. Isian Singkat (No. ${ranges.isian.start}–${ranges.isian.end})`;
+                let isianHtml = '';
+                for (let i = 1; i <= ranges.isian.count; i++) {
+                    const dispNum = ranges.isian.start + i - 1;
+                    const qw = key.weights[`isian_${i}`] ?? 1;
+                    isianHtml += `
+                    <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+                        <span class="font-bold text-xs text-slate-700 w-10 shrink-0">No. ${dispNum}</span>
+                        <input type="text" value="${key.isian[i] || ''}" oninput="setKeyIsian(${i}, this.value)" placeholder="Kunci jawaban singkat..." class="flex-1 min-w-0 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:border-teal-500">
+                        <div class="flex items-center gap-1 shrink-0" title="Bobot Soal No. ${dispNum}">
+                            <span class="text-[10px] text-slate-400 font-semibold">Bobot:</span>
+                            <input type="number" value="${qw}" min="0" step="0.5" oninput="setQuestionWeight('isian', ${i}, this.value)" class="w-12 bg-white border border-slate-300 rounded-lg px-1.5 py-1 text-xs font-bold text-center text-teal-800 focus:outline-none focus:border-teal-500">
+                        </div>
+                    </div>`;
+                }
+                document.getElementById('key-isian-container').innerHTML = isianHtml;
+            }
+
+            updateWeightSummaryBar();
+        }
+
+        function setQuestionWeight(section, localIdx, val) {
+            const mapel = document.getElementById('kunci-select-mapel').value;
+            const num = Math.max(0, parseFloat(val) || 0);
+            appState.answerKeys[mapel].weights[`${section}_${localIdx}`] = num;
+            updateWeightSummaryBar();
+        }
+
+        function applyBulkWeight(section) {
+            const mapel = document.getElementById('kunci-select-mapel').value;
+            const inputEl = document.getElementById(`bulk-weight-${section}`);
+            const val = Math.max(0, parseFloat(inputEl.value) || 0);
+
+            for (let i = 1; i <= 50; i++) {
+                appState.answerKeys[mapel].weights[`${section}_${i}`] = val;
+            }
+            renderKeyForms(false);
+            showToast(`Bobot massal bagian ${section.toUpperCase()} diatur ke ${val} poin/soal.`, 'info');
+        }
+
+        function changeScoreCalcMode(mode) {
+            const mapel = document.getElementById('kunci-select-mapel').value;
+            appState.answerKeys[mapel].calcMode = mode;
+            evaluateCurrentAnswers();
+        }
+
+        function updateWeightSummaryBar() {
+            const mapel = document.getElementById('kunci-select-mapel').value || appState.activeMapel;
+            const key = ensureValidKeyStructure(appState.answerKeys[mapel]);
+            const w = key.weights;
+
+            let sumPG = 0, sumPGK = 0, sumJodoh = 0, sumIsian = 0;
+            for (let i = 1; i <= key.counts.pg; i++) sumPG += Number(w[`pg_${i}`] ?? 1);
+            for (let i = 1; i <= key.counts.pgk; i++) sumPGK += Number(w[`pgk_${i}`] ?? 3);
+            for (let i = 1; i <= key.counts.jodoh; i++) sumJodoh += Number(w[`jodoh_${i}`] ?? 1);
+            for (let i = 1; i <= key.counts.isian; i++) sumIsian += Number(w[`isian_${i}`] ?? 1);
+
+            const total = Number((sumPG + sumPGK + sumJodoh + sumIsian).toFixed(2));
+            document.getElementById('sum-weight-pg').textContent = Number(sumPG.toFixed(2));
+            document.getElementById('sum-weight-pgk').textContent = Number(sumPGK.toFixed(2));
+            document.getElementById('sum-weight-jodoh').textContent = Number(sumJodoh.toFixed(2));
+            document.getElementById('sum-weight-isian').textContent = Number(sumIsian.toFixed(2));
+            document.getElementById('sum-weight-total').textContent = total;
+        }
+
+        function loadKeyForMapel(mapel) {
+            appState.activeMapel = mapel;
+            saveState();
+            renderKeyForms(true);
+            renderIsianChecklist();
+            evaluateCurrentAnswers();
+        }
+
+        function setKeyPG(localIdx, opt) {
+            const mapel = document.getElementById('kunci-select-mapel').value;
+            appState.answerKeys[mapel].pg[localIdx] = opt;
+            renderKeyForms(false);
+        }
+
+        function toggleKeyPGK(localIdx, opt) {
+            const mapel = document.getElementById('kunci-select-mapel').value;
+            const arr = appState.answerKeys[mapel].pgk[localIdx] || [];
+            const idx = arr.indexOf(opt);
+            if (idx >= 0) arr.splice(idx, 1);
+            else arr.push(opt);
+            appState.answerKeys[mapel].pgk[localIdx] = arr;
+            renderKeyForms(false);
+        }
+
+        function setKeyJodoh(localIdx, opt) {
+            const mapel = document.getElementById('kunci-select-mapel').value;
+            appState.answerKeys[mapel].jodoh[localIdx] = opt;
+            renderKeyForms(false);
+        }
+
+        function setKeyIsian(localIdx, val) {
+            const mapel = document.getElementById('kunci-select-mapel').value;
+            appState.answerKeys[mapel].isian[localIdx] = val;
+        }
+
+        function saveAnswerKey() {
+            saveState();
+            renderIsianChecklist();
+            evaluateCurrentAnswers();
+            if (currentScanData.imageSource) {
+                processLJKImage(currentScanData.imageSource);
+            }
+            showToast('Jumlah soal, kunci jawaban & bobot berhasil disimpan!', 'success');
+        }
+
+        // -------------------------------------------------------------
+        // 9. MANAJEMEN DATA SISWA (CENTANG HAPUS & EDIT PER SISWA)
+        // -------------------------------------------------------------
+        let selectedStudentNopes = new Set();
+
+        function renderStudentTable() {
+            const tbody = document.getElementById('student-table-body');
+            const query = (document.getElementById('search-student-input')?.value || '').trim().toLowerCase();
+            const countInfo = document.getElementById('student-count-info');
+
+            const validSet = new Set(appState.students.map(s => s.nopes));
+            selectedStudentNopes.forEach(np => { if (!validSet.has(np)) selectedStudentNopes.delete(np); });
+
+            const filtered = appState.students.filter(s =>
+                s.nopes.toLowerCase().includes(query) ||
+                s.nama.toLowerCase().includes(query) ||
+                s.kelas.toLowerCase().includes(query)
+            );
+
+            if (countInfo) {
+                countInfo.textContent = query
+                    ? `Menampilkan ${filtered.length} dari ${appState.students.length} peserta`
+                    : `Total: ${appState.students.length} peserta`;
+            }
+
+            updateSelectedStudentsUI(filtered);
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada data siswa yang cocok. Klik "Import File Excel" atau tambahkan manual.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = filtered.map(s => {
+                const isChecked = selectedStudentNopes.has(s.nopes);
+                return `
+                <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/40' : ''}">
+                    <td class="py-2.5 px-3 text-center">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStudentSelection('${s.nopes}', this.checked)" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer">
+                    </td>
+                    <td class="py-2.5 px-3 font-mono font-bold text-xs text-emerald-700">${s.nopes}</td>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">${s.nama}</td>
+                    <td class="py-2.5 px-3 text-xs text-slate-600">${s.kelas}</td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button onclick="editStudentByNopes('${s.nopes}')" class="text-blue-600 hover:text-blue-800 hover:bg-blue-50 p-1.5 rounded-lg transition" title="Edit Data Siswa">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteStudentByNopes('${s.nopes}')" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition" title="Hapus Siswa">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function toggleStudentSelection(nopes, checked) {
+            if (checked) selectedStudentNopes.add(nopes);
+            else selectedStudentNopes.delete(nopes);
+            renderStudentTable();
+        }
+
+        function toggleSelectAllStudents(checked) {
+            const query = (document.getElementById('search-student-input')?.value || '').trim().toLowerCase();
+            const filtered = appState.students.filter(s =>
+                s.nopes.toLowerCase().includes(query) ||
+                s.nama.toLowerCase().includes(query) ||
+                s.kelas.toLowerCase().includes(query)
+            );
+            filtered.forEach(s => {
+                if (checked) selectedStudentNopes.add(s.nopes);
+                else selectedStudentNopes.delete(s.nopes);
+            });
+            renderStudentTable();
+        }
+
+        function updateSelectedStudentsUI(filteredList) {
+            const btnDel = document.getElementById('btn-delete-selected-students');
+            const countSpan = document.getElementById('selected-students-count');
+            const selectAllCb = document.getElementById('select-all-students-cb');
+
+            if (countSpan) countSpan.textContent = selectedStudentNopes.size;
+            if (btnDel) {
+                if (selectedStudentNopes.size > 0) {
+                    btnDel.classList.remove('hidden');
+                    btnDel.classList.add('inline-flex');
+                } else {
+                    btnDel.classList.add('hidden');
+                    btnDel.classList.remove('inline-flex');
+                }
+            }
+            if (selectAllCb) {
+                selectAllCb.checked = filteredList.length > 0 && filteredList.every(s => selectedStudentNopes.has(s.nopes));
+            }
+        }
+
+        function deleteSelectedStudents() {
+            if (selectedStudentNopes.size === 0) return;
+            const deletedCount = selectedStudentNopes.size;
+            appState.students = appState.students.filter(s => !selectedStudentNopes.has(s.nopes));
+            selectedStudentNopes.clear();
+            saveState();
+            renderStudentTable();
+            showToast(`${deletedCount} data siswa terpilih berhasil dihapus.`, 'info');
+        }
+
+        function editStudentByNopes(nopes) {
+            const student = appState.students.find(s => s.nopes === nopes);
+            if (!student) return;
+
+            document.getElementById('stu-edit-old-nopes').value = student.nopes;
+            document.getElementById('stu-nopes').value = student.nopes;
+            document.getElementById('stu-nama').value = student.nama;
+            document.getElementById('stu-kelas').value = student.kelas;
+
+            const banner = document.getElementById('edit-student-banner');
+            banner.classList.remove('hidden');
+            banner.classList.add('flex');
+
+            const btnSave = document.getElementById('btn-save-student');
+            btnSave.textContent = 'Update';
+            btnSave.className = 'sm:col-span-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2 rounded-xl text-sm transition';
+
+            document.getElementById('student-form-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('stu-nama').focus();
+        }
+
+        function cancelEditStudent() {
+            document.getElementById('stu-edit-old-nopes').value = '';
+            document.getElementById('stu-nopes').value = '';
+            document.getElementById('stu-nama').value = '';
+            document.getElementById('stu-kelas').value = '';
+
+            const banner = document.getElementById('edit-student-banner');
+            banner.classList.add('hidden');
+            banner.classList.remove('flex');
+
+            const btnSave = document.getElementById('btn-save-student');
+            btnSave.textContent = 'Simpan';
+            btnSave.className = 'sm:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-sm transition';
+        }
+
+        function addStudentManual() {
+            const oldNopes = document.getElementById('stu-edit-old-nopes').value.trim();
+            const nopes = document.getElementById('stu-nopes').value.trim();
+            const nama = document.getElementById('stu-nama').value.trim();
+            const kelas = document.getElementById('stu-kelas').value.trim() || 'XII';
+
+            if (!/^\d{8}$/.test(nopes)) {
+                showToast('Nomor Peserta harus tepat 8 digit angka (contoh: 26110001).', 'error');
+                return;
+            }
+            if (!nama) {
+                showToast('Nama siswa wajib diisi.', 'error');
+                return;
+            }
+
+            if (oldNopes) {
+                const targetIdx = appState.students.findIndex(s => s.nopes === oldNopes);
+                if (oldNopes !== nopes) {
+                    appState.students = appState.students.filter(s => s.nopes !== nopes);
+                }
+                if (targetIdx >= 0) {
+                    appState.students[targetIdx] = { nopes, nama, kelas };
+                } else {
+                    appState.students.push({ nopes, nama, kelas });
+                }
+                selectedStudentNopes.delete(oldNopes);
+                cancelEditStudent();
+                saveState();
+                renderStudentTable();
+                showToast(`Data siswa ${nama} berhasil diperbarui.`, 'success');
+            } else {
+                const idx = appState.students.findIndex(s => s.nopes === nopes);
+                if (idx >= 0) appState.students[idx] = { nopes, nama, kelas };
+                else appState.students.push({ nopes, nama, kelas });
+
+                cancelEditStudent();
+                saveState();
+                renderStudentTable();
+                showToast(`Data siswa ${nama} tersimpan.`, 'success');
+            }
+        }
+
+        function deleteStudentByNopes(nopes) {
+            appState.students = appState.students.filter(s => s.nopes !== nopes);
+            selectedStudentNopes.delete(nopes);
+            if (document.getElementById('stu-edit-old-nopes').value === nopes) {
+                cancelEditStudent();
+            }
+            saveState();
+            renderStudentTable();
+            showToast('Data siswa dihapus.', 'info');
+        }
+
+        function toggleBulkImport() {
+            document.getElementById('bulk-import-box').classList.toggle('hidden');
+        }
+
+        function downloadStudentExcelTemplate() {
+            const sampleRows = [
+                { 'Nomor Peserta': '26110001', 'Nama Peserta': 'Ahmad Fauzi Al-Ghifari', 'Kelas': 'XII IPA 1' },
+                { 'Nomor Peserta': '26110002', 'Nama Peserta': 'Siti Aminah Zahra', 'Kelas': 'XII IPA 1' },
+                { 'Nomor Peserta': '26110003', 'Nama Peserta': 'Muhammad Rizky Pratama', 'Kelas': 'XII IPA 2' }
+            ];
+            if (window.XLSX) {
+                const ws = XLSX.utils.json_to_sheet(sampleRows);
+                ws['!cols'] = [{ wch: 16 }, { wch: 30 }, { wch: 15 }];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Data_Peserta');
+                XLSX.writeFile(wb, 'Template_Peserta_LJK_MA_Miftahul_Anwar.xlsx');
+                showToast('Template Excel (.xlsx) berhasil diunduh!', 'success');
+            } else {
+                const csv = '\uFEFFNomor Peserta,Nama Peserta,Kelas\n26110001,Ahmad Fauzi Al-Ghifari,XII IPA 1\n26110002,Siti Aminah Zahra,XII IPA 1';
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = 'Template_Peserta_LJK_MA_Miftahul_Anwar.csv';
+                link.click();
+                showToast('Template CSV berhasil diunduh!', 'success');
+            }
+        }
+
+        function handleExcelFileImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    if (!window.XLSX) {
+                        showToast('Pustaka pembaca Excel belum siap. Pastikan terhubung internet saat pertama memuat.', 'error');
+                        return;
+                    }
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+
+                    let added = 0;
+                    let skipped = 0;
+
+                    rows.forEach((row, index) => {
+                        if (!row || row.length < 2) return;
+                        const rawNopes = String(row[0]).trim().replace(/[^0-9]/g, '');
+                        const nama = String(row[1]).trim();
+                        const kelas = String(row[2] || 'XII').trim() || 'XII';
+
+                        if (index === 0 && !/^\d+$/.test(rawNopes)) return;
+
+                        if (/^\d{8}$/.test(rawNopes) && nama) {
+                            const existingIdx = appState.students.findIndex(s => s.nopes === rawNopes);
+                            if (existingIdx >= 0) {
+                                appState.students[existingIdx] = { nopes: rawNopes, nama, kelas };
+                            } else {
+                                appState.students.push({ nopes: rawNopes, nama, kelas });
+                            }
+                            added++;
+                        } else if (rawNopes || nama) {
+                            skipped++;
+                        }
+                    });
+
+                    saveState();
+                    renderStudentTable();
+
+                    if (added > 0) {
+                        showToast(`Berhasil mengimpor ${added} peserta dari file Excel!${skipped > 0 ? ` (${skipped} baris dilewati karena No. Peserta bukan 8 digit)` : ''}`, 'success');
+                    } else {
+                        showToast('Tidak ada data valid ditemukan. Pastikan kolom 1 berisi 8 digit Nomor Peserta, kolom 2 Nama Peserta, dan kolom 3 Kelas.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Gagal membaca file Excel. Pastikan format file valid (.xlsx / .xls / .csv).', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function processBulkImport() {
+            const raw = document.getElementById('bulk-import-text').value.trim();
+            if (!raw) return;
+            const lines = raw.split('\n');
+            let added = 0;
+
+            lines.forEach(line => {
+                const parts = line.split(/[,;\t]+/).map(p => p.trim());
+                if (parts.length >= 2 && /^\d{8}$/.test(parts[0])) {
+                    const nopes = parts[0];
+                    const nama = parts[1];
+                    const kelas = parts[2] || 'XII';
+                    const idx = appState.students.findIndex(s => s.nopes === nopes);
+                    if (idx >= 0) appState.students[idx] = { nopes, nama, kelas };
+                    else appState.students.push({ nopes, nama, kelas });
+                    added++;
+                }
+            });
+
+            document.getElementById('bulk-import-text').value = '';
+            toggleBulkImport();
+            saveState();
+            renderStudentTable();
+            showToast(`${added} data siswa berhasil diimpor.`, 'success');
+        }
+
+        // -------------------------------------------------------------
+        // 10. REKAP NILAI KESELURUHAN, RAPOR PERORANGAN & EXPORT CSV
+        // -------------------------------------------------------------
+        function renderRekapTable() {
+            const mapelFilter = document.getElementById('filter-rekap-mapel').value;
+            const kelasFilterSelect = document.getElementById('filter-rekap-kelas');
+            const currentKelasFilter = kelasFilterSelect.value;
+
+            const uniqueClasses = [...new Set(appState.results.map(r => r.kelas))];
+            kelasFilterSelect.innerHTML = `<option value="ALL">Semua Kelas</option>` +
+                uniqueClasses.map(k => `<option value="${k}" ${k === currentKelasFilter ? 'selected' : ''}>${k}</option>`).join('');
+
+            const filtered = appState.results.filter(r => {
+                const matchMapel = mapelFilter === 'ALL' || r.mapel === mapelFilter;
+                const matchKelas = currentKelasFilter === 'ALL' || r.kelas === currentKelasFilter;
+                return matchMapel && matchKelas;
+            });
+
+            const total = filtered.length;
+            const scores = filtered.map(r => r.final100);
+            const avg = total > 0 ? (scores.reduce((a, b) => a + b, 0) / total).toFixed(1) : '0.0';
+            const max = total > 0 ? Math.max(...scores) : 0;
+            const min = total > 0 ? Math.min(...scores) : 0;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-avg').textContent = avg;
+            document.getElementById('stat-max').textContent = max;
+            document.getElementById('stat-min').textContent = min;
+
+            const tbody = document.getElementById('rekap-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-xs text-slate-400">Belum ada data nilai tersimpan untuk filter ini.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((r, idx) => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-3 text-xs text-slate-500">${idx + 1}</td>
+                    <td class="py-3 px-3 font-mono font-bold text-xs text-slate-700">${r.nopes}</td>
+                    <td class="py-3 px-3">
+                        <button onclick="openDetailModal('${r.id}')" class="font-bold text-slate-900 hover:text-emerald-700 text-left">
+                            ${r.nama}
+                        </button>
+                    </td>
+                    <td class="py-3 px-3 text-xs text-slate-600">${r.kelas}</td>
+                    <td class="py-3 px-3 text-xs font-medium text-slate-700">${r.mapel}</td>
+                    <td class="py-3 px-2 text-center font-semibold text-xs text-blue-700">${r.scorePG}</td>
+                    <td class="py-3 px-2 text-center font-semibold text-xs text-purple-700">${r.scorePGK}</td>
+                    <td class="py-3 px-2 text-center font-semibold text-xs text-amber-700">${r.scoreJodoh}</td>
+                    <td class="py-3 px-2 text-center font-semibold text-xs text-teal-700">${r.scoreIsian}</td>
+                    <td class="py-3 px-2 text-center font-bold text-xs text-slate-800">${r.totalRaw}</td>
+                    <td class="py-3 px-3 text-center font-extrabold text-sm bg-emerald-50/70 text-emerald-800">${r.final100}</td>
+                    <td class="py-3 px-3 text-right">
+                        <button onclick="openDetailModal('${r.id}')" class="bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 px-2.5 py-1 rounded-lg text-xs font-semibold">
+                            Rapor
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openDetailModal(resultId) {
+            const r = appState.results.find(item => item.id === resultId);
+            if (!r) return;
+
+            const key = ensureValidKeyStructure(appState.answerKeys[r.mapel]);
+            const counts = r.countsSnapshot || key.counts;
+            const ranges = getQuestionRanges(counts);
+
+            document.getElementById('modal-student-info').innerHTML = `
+                <div><span class="text-slate-500 block">No. Peserta</span><strong class="font-mono text-slate-900">${r.nopes}</strong></div>
+                <div class="col-span-2"><span class="text-slate-500 block">Nama Peserta</span><strong class="text-slate-900">${r.nama}</strong></div>
+                <div><span class="text-slate-500 block">Kelas / Mapel</span><strong class="text-emerald-700">${r.kelas} • ${r.mapel}</strong></div>
+            `;
+
+            document.getElementById('modal-score-summary').innerHTML = `
+                <div class="bg-blue-50 p-2 rounded-xl"><span class="text-[10px] text-blue-600 font-bold block">PG</span><strong class="text-sm">${r.scorePG}</strong></div>
+                <div class="bg-purple-50 p-2 rounded-xl"><span class="text-[10px] text-purple-600 font-bold block">PGK</span><strong class="text-sm">${r.scorePGK}</strong></div>
+                <div class="bg-amber-50 p-2 rounded-xl"><span class="text-[10px] text-amber-600 font-bold block">Jodoh</span><strong class="text-sm">${r.scoreJodoh}</strong></div>
+                <div class="bg-teal-50 p-2 rounded-xl"><span class="text-[10px] text-teal-600 font-bold block">Isian</span><strong class="text-sm">${r.scoreIsian}</strong></div>
+                <div class="bg-emerald-600 text-white p-2 rounded-xl"><span class="text-[10px] text-emerald-100 font-bold block">NILAI AKHIR</span><strong class="text-base">${r.final100}</strong></div>
+            `;
+
+            let itemsHtml = '';
+            for (let i = 1; i <= ranges.pg.count; i++) {
+                const dispNum = ranges.pg.start + i - 1;
+                const ans = r.answers.pg[i] || '-';
+                const k = key.pg[i];
+                const ok = ans === k;
+                const qw = key.weights[`pg_${i}`] ?? 1;
+                itemsHtml += `<div class="px-2 py-1 rounded-lg border ${ok ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-rose-50/70 border-rose-200 text-rose-900'} flex justify-between">
+                    <span><b>${dispNum}.</b> ${ans} <span class="text-[10px] opacity-70">(${k})</span></span>
+                    <span class="font-bold">${ok ? `+${qw}` : '0'}</span>
+                </div>`;
+            }
+            for (let i = 1; i <= ranges.pgk.count; i++) {
+                const dispNum = ranges.pgk.start + i - 1;
+                const ansArr = (r.answers.pgk[i] || []).slice().sort();
+                const kArr = (key.pgk[i] || []).slice().sort();
+                const ok = ansArr.length > 0 && JSON.stringify(ansArr) === JSON.stringify(kArr);
+                const qw = key.weights[`pgk_${i}`] ?? 3;
+                itemsHtml += `<div class="px-2 py-1 rounded-lg border ${ok ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-rose-50/70 border-rose-200 text-rose-900'} flex justify-between">
+                    <span><b>${dispNum}.</b> ${ansArr.join(',') || '-'} <span class="text-[10px] opacity-70">(${kArr.join(',')})</span></span>
+                    <span class="font-bold">${ok ? `+${qw}` : '0'}</span>
+                </div>`;
+            }
+            for (let i = 1; i <= ranges.jodoh.count; i++) {
+                const dispNum = ranges.jodoh.start + i - 1;
+                const ans = r.answers.jodoh[i] || '-';
+                const k = key.jodoh[i];
+                const ok = ans === k;
+                const qw = key.weights[`jodoh_${i}`] ?? 1;
+                itemsHtml += `<div class="px-2 py-1 rounded-lg border ${ok ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-rose-50/70 border-rose-200 text-rose-900'} flex justify-between">
+                    <span><b>${dispNum}.</b> ${ans} <span class="text-[10px] opacity-70">(${k})</span></span>
+                    <span class="font-bold">${ok ? `+${qw}` : '0'}</span>
+                </div>`;
+            }
+            for (let i = 1; i <= ranges.isian.count; i++) {
+                const dispNum = ranges.isian.start + i - 1;
+                const ratio = r.answers.isianRatio ? (r.answers.isianRatio[i] ?? 0) : 0;
+                const qw = key.weights[`isian_${i}`] ?? 1;
+                const earned = Number((qw * ratio).toFixed(2));
+                const ok = ratio > 0;
+                itemsHtml += `<div class="px-2 py-1 rounded-lg border ${ok ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-rose-50/70 border-rose-200 text-rose-900'} flex justify-between">
+                    <span><b>${dispNum}.</b> Isian</span>
+                    <span class="font-bold">+${earned}</span>
+                </div>`;
+            }
+
+            document.getElementById('modal-item-analysis').innerHTML = itemsHtml;
+            document.getElementById('detail-modal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        }
+
+        function exportRekapToCSV() {
+            if (appState.results.length === 0) {
+                showToast('Belum ada data nilai untuk diekspor.', 'error');
+                return;
+            }
+
+            const headers = [
+                'No', 'No Peserta', 'Nama Siswa', 'Kelas', 'Mata Pelajaran',
+                'Skor PG', 'Skor PGK', 'Skor Menjodohkan',
+                'Skor Isian', 'Total Poin', 'Nilai Akhir', 'Waktu Scan'
+            ];
+
+            const rows = appState.results.map((r, i) => [
+                i + 1,
+                `"${r.nopes}"`,
+                `"${r.nama}"`,
+                `"${r.kelas}"`,
+                `"${r.mapel}"`,
+                r.scorePG,
+                r.scorePGK,
+                r.scoreJodoh,
+                r.scoreIsian,
+                r.totalRaw,
+                r.final100,
+                `"${r.timestamp}"`
+            ]);
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Rekap_Nilai_LJK_MA_Miftahul_Anwar_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('File Excel (CSV) berhasil diunduh!', 'success');
+        }
+
+        function clearAllResults() {
+            if (appState.results.length === 0) return;
+            appState.results = [];
+            saveState();
+            renderRekapTable();
+            showToast('Seluruh rekap nilai telah dibersihkan.', 'info');
+        }
+    </script>
+</body>
+</html>
